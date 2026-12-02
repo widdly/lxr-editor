@@ -17,6 +17,8 @@ Each voice page is laid out like its signal-flow diagram, with knobs in the bloc
 - **Drag** a knob up/down, **Shift**-drag for fine steps, **wheel**, or **arrow keys** when focused.
 - Lists (`wav`, `typ`, `snc`…) open on click; drag or wheel also steps them.
 - **Samples**: number of imported samples on the LXR, so `wav` lists them as `s0`, `s1`…
+- **Sample rate** and **Morph** (top bar) are the LXR's global sample rate (Global CC115, saved in
+  the kit) and global morph (CC1 on the Global channel; not part of the kit).
 - The editor starts with the LXR's first preset kit (`P000.SND`).
 - **Get all** reads the whole kit from the LXR with a SysEx request (`F0 7D 4C 58 52 01 F7`;
   needs the `midi-kit-dump` firmware, Session 043, and SysEx allowed for the page).

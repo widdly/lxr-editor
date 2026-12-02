@@ -3,6 +3,11 @@ import { VOICES, CANVAS } from "./layout.js";
 import { LxrMidi } from "./midi.js";
 
 const PARAMS = LXR.params;
+// Global morph has no CC/NRPN table entry: the LXR takes it as CC1 on the
+// Global channel (doubled to its 0-255 range) and sends it the same way, halved.
+PARAMS.PAR_MORPH = { ...PARAMS.PAR_MORPH, cc: 1 };
+// Controls in the top bar (not on a voice page).
+const TOP_KEYS = ["PAR_VOICE_DECIMATION_ALL", "PAR_MORPH"];
 const LISTS = LXR.lists;
 const KIT = LXR.kit;
 const STORE_KEY = "lxr-editor:v1";
@@ -97,6 +102,7 @@ function meta(key) {
     case "DTYPE_1B16": m.min = 1; m.max = 16; break;
     case "DTYPE_0B15": m.max = 15; break;
     case "DTYPE_0B16": m.max = 16; break;
+    case "DTYPE_0B255": m.max = 255; break;
     case "DTYPE_0b1": m.max = 1; m.fmt = (v) => String(v + 1); break;
     case "DTYPE_TARGET_SELECTION_LFO":
     case "DTYPE_TARGET_SELECTION_VELO": {
@@ -200,12 +206,14 @@ function dstVoice(key) {
   return 0;
 }
 function toMidi(key, v) {
+  if (key === "PAR_MORPH") return v >> 1;
   const voice = dstVoice(key);
   if (!voice) return v;
   const [start, end] = MT.voiceRanges[voice - 1];
   return v >= start && v <= end ? v - start + 1 : 0;
 }
 function fromMidi(key, v) {
+  if (key === "PAR_MORPH") return v === 127 ? 255 : v * 2;
   const voice = dstVoice(key);
   if (!voice || v === 0) return v;
   const [start, end] = MT.voiceRanges[voice - 1];
@@ -572,7 +580,7 @@ function route(a, b, fromSide, toSide) {
 }
 
 function renderVoice(v) {
-  controls.clear();
+  for (const k of [...controls.keys()]) if (!TOP_KEYS.includes(k)) controls.delete(k);
   diagram.replaceChildren();
   const rects = {};
   v.blocks.forEach((b) => (rects[b.id] = b));
@@ -790,6 +798,8 @@ chSel.value = state.settings.channel;
 midi.channel = state.settings.channel;
 midi.setInterval(state.settings.interval);
 smpIn.value = state.settings.samples;
+const globalsEl = document.getElementById("globals");
+TOP_KEYS.forEach((k) => makeControl(k.slice(4), globalsEl));
 selectVoice(state.settings.voice);
 window.addEventListener("resize", fit);
 new ResizeObserver(fit).observe(wrapEl);
