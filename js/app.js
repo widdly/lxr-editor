@@ -32,11 +32,36 @@ function noteName(num) {
   const names = ["C ", "C#", "D ", "D#", "E ", "F ", "F#", "G ", "G#", "A ", "A#", "B "];
   return (names[num % 12] + Math.floor(num / 12)).replace(" ", "");
 }
+// Informative names for the LXR's value lists, index for index with its
+// menu tables (MenuText.h); meanings from the Catalyst manual. Any entry the
+// firmware adds beyond these falls back to the LXR's own abbreviation.
+const VALUE_NAMES = {
+  1: ["Low pass", "High pass", "Band pass", "Unity band pass", "Notch", "Peak", "Low pass 2", "Off"],
+  2: ["Sine", "Triangle", "Sawtooth", "Rectangle", "Noise", "Cymbal"],
+  3: ["Stereo 1", "Stereo 2", "Mono L1", "Mono R1", "Mono L2", "Mono R2"],
+  5: ["Off", "4 bars", "2 bars", "1 bar", "1/2", "1/3", "1/4", "1/6", "1/8", "1/12", "1/16", "1/32"],
+  6: ["Sine", "Triangle", "Saw up", "Saw down", "Square", "Random", "Exp saw up", "Exp saw down", "Exp triangle",
+      "One-shot sine", "One-shot triangle", "One-shot saw up", "One-shot saw down", "One-shot square",
+      "One-shot random", "One-shot exp saw up", "One-shot exp saw down", "One-shot exp triangle"],
+  7: ["Off", "Voice 1", "Voice 2", "Voice 3", "Voice 4", "Voice 5", "Voice 6"],
+  10: ["Snappy", "Offset", "Click", "Click 2", "Tick", "Acoustic kick", "Rim shot", "Drip", "Hat", "Clap",
+       "Kick 2", "Snare", "Tom", "Finger snap"],
+};
+// Extra detail shown only in the open list.
+const VALUE_DETAIL = {
+  1: { 3: "Unity band pass (0 dB peak)", 6: "Low pass 2 (alternative 2-pole)" },
+  2: { 3: "Rectangle (square)", 5: "Cymbal (909-style crash sample)" },
+  6: { 6: "Exponential saw up", 7: "Exponential saw down", 8: "Exponential triangle",
+       15: "One-shot exponential saw up", 16: "One-shot exponential saw down", 17: "One-shot exponential triangle" },
+  10: { 0: "Snappy (fast pitch envelope)", 1: "Offset (start phase)" },
+};
 function listFor(p) {
-  const base = LISTS[String(p.menu)] || [];
-  if (String(p.menu) !== WAVEFORM_MENU) return base;
+  const menu = String(p.menu);
+  const names = VALUE_NAMES[menu] || [];
+  const base = (LISTS[menu] || []).map((abbr, i) => names[i] ?? abbr);
+  if (menu !== WAVEFORM_MENU) return base;
   const n = Math.max(0, Math.min(state.settings.samples | 0, 128 - base.length));
-  return base.concat(Array.from({ length: n }, (_, i) => "s" + i));
+  return base.concat(Array.from({ length: n }, (_, i) => "Sample " + i));
 }
 function meta(key) {
   const p = PARAMS[key];
@@ -51,11 +76,13 @@ function meta(key) {
       const list = listFor(p);
       m.kind = "list"; m.list = list; m.max = Math.max(0, list.length - 1);
       const nBase = (LISTS[String(p.menu)] || []).length;
-      m.fmt = (v) => list[v] ?? (String(p.menu) === WAVEFORM_MENU && v >= nBase ? "s" + (v - nBase) : String(v));
+      m.fmt = (v) => list[v] ?? (String(p.menu) === WAVEFORM_MENU && v >= nBase ? "Sample " + (v - nBase) : String(v));
+      const detail = VALUE_DETAIL[String(p.menu)] || {};
+      m.options = list.map((label, v) => ({ v, label, full: detail[v] || label }));
       break;
     }
-    case "DTYPE_MIX_FM": m.kind = "toggle"; m.max = 1; m.fmt = (v) => (v === 1 ? LXR.text.mix : LXR.text.fm); break;
-    case "DTYPE_ON_OFF": m.kind = "toggle"; m.max = 1; m.fmt = (v) => (v === 1 ? LXR.text.on : LXR.text.off); break;
+    case "DTYPE_MIX_FM": m.kind = "toggle"; m.max = 1; m.fmt = (v) => (v === 1 ? "Mix" : "FM"); break;
+    case "DTYPE_ON_OFF": m.kind = "toggle"; m.max = 1; m.fmt = (v) => (v === 1 ? "On" : "Off"); break;
     case "DTYPE_NOTE_NAME": m.kind = "list"; m.list = Array.from({ length: 128 }, (_, i) => noteName(i)); m.fmt = noteName; break;
     case "DTYPE_1B16": m.min = 1; m.max = 16; break;
     case "DTYPE_0B15": m.max = 15; break;
@@ -102,14 +129,23 @@ const fullCat = (s) => FULL_CATS[s] ?? s;
 
 // ---------- modulation targets (LXR modTargets[], Menu/Cc2Text.c) ----------
 const MT = LXR.modTargets;
+// A target is named by its block on the voice diagram plus the control name
+// ("AEG Decay", "PEG Decay"), so two Decays can't be confused.
+const BLOCK_OF = {
+  Oscilltr: "OSC", "Veloc EG": "AEG", "Mod EG": "PEG", PitchMod: "PEG", Filter: "FILTER", Transnt: "CLICK",
+  FM: "FM", "Mod Osc": "FM", LFO: "LFO", Velocity: "VEL", Noise: "NOISE", "Nois/Osc": "NOISE", Individ: "MORPH",
+};
 function targetShort(v) {
   const t = MT.list[v];
   if (!t) return String(v);
-  return t.param === "PAR_NONE" ? LXR.text.off : t.short;
+  if (t.param === "PAR_NONE") return "Off";
+  let block = BLOCK_OF[t.cat];
+  if (t.cat === "Voice") block = { Overdriv: "DRV", SampleRt: "SP" }[t.long] || "AMP";
+  return `${block ?? fullCat(t.cat)} ${fullName(t.long)}`;
 }
 function targetOptions(voice) {
   const [start, end] = MT.voiceRanges[Math.min(6, Math.max(1, voice)) - 1];
-  const opts = [{ v: 0, label: LXR.text.off, full: "off" }];
+  const opts = [{ v: 0, label: "Off", full: "Off" }];
   for (let i = start; i <= end; i++) {
     const t = MT.list[i];
     // Velocity dst is not a modulation target (firmware maps it to none).
