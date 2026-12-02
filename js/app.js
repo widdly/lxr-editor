@@ -129,7 +129,6 @@ function targetForVoice(voice, gap) {
 }
 
 // ---------- MIDI ----------
-const statusEl = document.getElementById("status");
 // Kit dump bookkeeping: counts parameters that arrive after "Get".
 const dump = { active: false, keys: new Set(), quiet: null, giveUp: null };
 function dumpReceived(key) {
@@ -147,8 +146,8 @@ const midi = new LxrMidi(PARAMS, {
   onValue: (key, v) => { setValue(key, v, { fromDevice: true }); dumpReceived(key); },
   onStatus: (kind, text) => {
     if (kind === "ports") { fillPorts(); return; }
-    statusEl.className = "status " + (kind === "ok" ? "ok" : kind === "err" ? "err" : "");
-    statusEl.textContent = text;
+    if (kind === "err") toast(text);
+    markPorts();
   },
 });
 
@@ -383,40 +382,37 @@ function dripPath(cx, y0, w, len) {
     ` L${n(cx + r)} ${n(y0 + f * 1.6)} C${n(cx + r)} ${n(y0 + f * 0.8)} ${n(cx + r)} ${n(y0)} ${n(cx + r + f)} ${n(y0)} Z`;
 }
 
-// The MIX drips: the paint sags along the group's bottom-left edge, long runs
-// fall on the far left (clear of CLICK), shorter ones above CLICK, and a couple
-// of drops have broken off. Positions are relative to the group corner.
+// The MIX paint, after the diagrams: a column runs down from the group's
+// lower right, its bottom edge scalloped by dark arches, with drips of very
+// different weights hanging off it, two runs down its left side and a loose
+// drop. Flat colour, like the artwork.
 function drawDrips(layer) {
-  const { x, y, clickLeft, clickTop } = MIX_DRIPS;
-  const top = y - 1;                               // overlap the group edge: no seam
-  const room = clickTop - top - 12;                // short drips stay above CLICK
-  const g = (d) => el("svg:path", { d, fill: "#8CC63F" }, layer);
+  const { x, right, top, base } = MIX_DRIPS;
+  const G = "#8CC63F", BG = "#231F20";
+  const w = right - x;
+  const g = (d) => el("svg:path", { d, fill: G }, layer);
 
-  // pooled, wavy lower edge where the paint gathers before running
-  g(`M${x} ${top} L${x} ${top + 14} C${x + 14} ${top + 22} ${x + 30} ${top + 20} ${x + 42} ${top + 13}` +
-    ` C${x + 56} ${top + 6} ${x + 70} ${top + 16} ${x + 86} ${top + 11}` +
-    ` C${x + 104} ${top + 6} ${x + 122} ${top + 12} ${x + 140} ${top + 7}` +
-    ` C${x + 162} ${top + 2} ${x + 186} ${top + 6} ${x + 214} ${top} Z`);
+  // column, plus the rounded inner corner where it leaves the group
+  el("svg:rect", { x, y: top - 1, width: w, height: base - top + 1, fill: G }, layer);
+  const r = 18;
+  g(`M${x - r} ${top - 1} H${x} V${top + r} A${r} ${r} 0 0 0 ${x - r} ${top - 1} Z`);
 
+  // runs down the column's left side
+  g(dripPath(x + 3, top + 18, 9, 64));
+  g(dripPath(x + 2, top + 104, 6, 30));
+
+  // dark arches cut up into the bottom edge between the drips: [centre, half width, height]
+  [[19, 10, 13], [54, 9, 16], [79, 7, 10], [104, 10, 15], [139, 13, 18], [168, 6, 11]].forEach(([cx, rx, ry]) =>
+    el("svg:ellipse", { cx: x + cx, cy: base + 2, rx, ry, fill: BG }, layer));
+
+  // drips: [x offset, width, length below the edge]
   const drips = [
-    { dx: 9, w: 9, len: 34 },
-    { dx: 26, w: 22, len: 182 },
-    { dx: 50, w: 13, len: 118 },
-    { dx: 68, w: 9, len: 70 },
-    { dx: 96, w: 14, len: Math.min(34, room) },
-    { dx: 121, w: 8, len: Math.min(22, room) },
-    { dx: 152, w: 11, len: Math.min(30, room) },
-    { dx: 184, w: 6, len: Math.min(14, room) },
+    [6, 7, 40], [31, 5, 62], [42, 9, 22], [66, 4, 58], [92, 12, 18],
+    [118, 10, 30], [128, 5, 60], [156, 17, 84], [176, 5, 62],
   ];
-  for (const d of drips) {
-    // long runs must stay left of CLICK on the drum and snare pages
-    if (d.len > room && x + d.dx + d.w > clickLeft - 4) continue;
-    g(dripPath(x + d.dx, top, d.w, d.len));
-  }
-  // drops that have broken off the two longest runs
-  el("svg:ellipse", { cx: x + 26, cy: top + 182 + 50, rx: 8, ry: 11, fill: "#8CC63F" }, layer);
-  el("svg:ellipse", { cx: x + 50, cy: top + 118 + 34, rx: 5, ry: 7, fill: "#8CC63F" }, layer);
-  el("svg:circle", { cx: x + 31, cy: top + 182 + 82, r: 3, fill: "#8CC63F" }, layer);
+  for (const [dx, dw, len] of drips) g(dripPath(x + dx, base - 14, dw, len + 14));
+  el("svg:circle", { cx: x + 80, cy: base + 26, r: 4, fill: G }, layer);
+  el("svg:ellipse", { cx: x + 157, cy: base + 106, rx: 6, ry: 8, fill: G }, layer);
 }
 
 function renderVoice(v) {
@@ -530,6 +526,12 @@ function fillPorts() {
   fill(inSel, midi.inputs(), state.settings.inp);
   midi.setOutput(outSel.value);
   midi.setInput(inSel.value);
+  markPorts();
+}
+// A port list turns green while its selected port is connected.
+function markPorts() {
+  outSel.classList.toggle("connected", !!midi.out && midi.out.state !== "disconnected");
+  inSel.classList.toggle("connected", !!midi.inp && midi.inp.state !== "disconnected");
 }
 outSel.addEventListener("change", () => { state.settings.out = outSel.value; save(); midi.setOutput(outSel.value); });
 inSel.addEventListener("change", () => { state.settings.inp = inSel.value; save(); midi.setInput(inSel.value); });

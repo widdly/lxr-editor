@@ -51,10 +51,8 @@ const mixWires = [
 ];
 
 const clickParams = (n) => [`TRANS${n}_WAVE`, `TRANS${n}_VOL`, `TRANS${n}_FREQ`];
-// Drum and snare: CLICK feeds AMP from below. It sits right of AMP's centre so
-// its arrow is a standard VGAP and the MIX drips have the space under AMP's left.
-const CLICK_SHIFT = 60;
-const clickUnderAmp = (n) => ({ id: "click", title: "CLICK", x: X_AMP + CLICK_SHIFT, y: ROW_DOWN, w: W(3), h: H1, params: clickParams(n) });
+// Drum and snare: CLICK feeds AMP from below, centred like the diagrams.
+const clickUnderAmp = (n) => ({ id: "click", title: "CLICK", x: X_AMP, y: ROW_DOWN, w: W(3), h: H1, params: clickParams(n) });
 
 function velPeg(n) {
   return [
@@ -94,7 +92,7 @@ function drumVoice(n) {
       { from: "osc:r", to: "filter:l" },
       { from: "filter:r", to: "amp:l" },
       { from: "aeg:b", to: "amp:t", mod: true },
-      { from: "click:t", to: `amp:b+${CLICK_SHIFT}` },
+      { from: "click:t", to: "amp:b" },
       ...mixWires,
     ],
   };
@@ -129,7 +127,7 @@ function snareVoice() {
       { from: "osc:r", to: "amp:l" },
       { from: "peg:r", to: "osc:b", mod: true },
       { from: "aeg:b", to: `amp:t+${aegShift}`, mod: true },
-      { from: "click:t", to: `amp:b+${CLICK_SHIFT}` },
+      { from: "click:t", to: "amp:b" },
       ...mixWires,
     ],
   };
@@ -187,6 +185,6 @@ export const VOICES = [
 ];
 
 export const CANVAS = { w: 1440, h: 860 };
-// Where the MIX drips may fall: from the group's bottom edge, left of CLICK
-// (drum/snare) and above it.
-export const MIX_DRIPS = { x: MIX_GROUP.x, y: MIX_GROUP.y + MIX_GROUP.h, clickLeft: X_AMP + CLICK_SHIFT, clickTop: ROW_DOWN };
+// The MIX paint column and drips, lower right (under DRV/SP), as in the
+// diagrams: from the group's bottom edge down to `base`, drips below it.
+export const MIX_DRIPS = { x: X_DRV + W(1) - 28, right: MIX_GROUP.x + MIX_GROUP.w, top: MIX_GROUP.y + MIX_GROUP.h, base: 742 };
