@@ -62,12 +62,70 @@ function meta(key) {
     case "DTYPE_0B16": m.max = 16; break;
     case "DTYPE_0b1": m.max = 1; m.fmt = (v) => String(v + 1); break;
     case "DTYPE_TARGET_SELECTION_LFO":
-    case "DTYPE_TARGET_SELECTION_VELO":
+    case "DTYPE_TARGET_SELECTION_VELO": {
+      // Value = index into the LXR modTargets list. Offer "off" plus the
+      // targets of one voice: the velocity's own voice, or the LFO's voi.
+      const n = Number(key.match(/(\d)$/)[1]);
+      const voice = p.type === "DTYPE_TARGET_SELECTION_VELO" ? n : (state.values["PAR_VOICE_LFO" + n] ?? n);
+      m.kind = "list";
+      m.options = targetOptions(voice);
+      m.max = MT.list.length - 1;
+      m.fmt = targetShort;
+      break;
+    }
     case "DTYPE_VOICE_LFO":
-      m.fmt = (v) => String(v); break;
+      m.kind = "list"; m.min = 1; m.max = 6;
+      m.options = [1, 2, 3, 4, 5, 6].map((v) => ({ v, label: String(v), full: `Voice ${v}` }));
+      m.fmt = (v) => String(v);
+      break;
     default: break;
   }
+  if (m.kind === "list" && !m.options && m.list) m.options = m.list.map((label, v) => ({ v, label }));
   return m;
+}
+
+// ---------- modulation targets (LXR modTargets[], Menu/Cc2Text.c) ----------
+const MT = LXR.modTargets;
+function targetShort(v) {
+  const t = MT.list[v];
+  if (!t) return String(v);
+  return t.param === "PAR_NONE" ? LXR.text.off : t.short;
+}
+function targetOptions(voice) {
+  const [start, end] = MT.voiceRanges[Math.min(6, Math.max(1, voice)) - 1];
+  const opts = [{ v: 0, label: LXR.text.off, full: "off" }];
+  for (let i = start; i <= end; i++) {
+    const t = MT.list[i];
+    // Velocity dst is not a modulation target (firmware maps it to none).
+    if (!t || t.param.startsWith("PAR_VEL_DEST")) continue;
+    opts.push({ v: i, label: t.short, full: `${t.cat} ${t.long}`.trim() });
+  }
+  return opts;
+}
+// LFO voi change keeps the same kind of target on the new voice, or "off" if
+// that voice has none (getModTargetGapIndex()/getModTargetIdxFromGapIdx()).
+function voiceOfTarget(idx) {
+  const r = MT.voiceRanges.findIndex(([s, e]) => idx >= s && idx <= e);
+  return r < 0 ? 0 : r + 1;
+}
+function gapIndex(idx) {
+  const voice = voiceOfTarget(idx);
+  if (!voice) return null;
+  const rel = idx - MT.voiceRanges[voice - 1][0];
+  const bit = 6 - voice;
+  let ctr = 0;
+  for (let i = 0; i < MT.gapMap.length; i++) {
+    if ((MT.gapMap[i] >> bit) & 1) { if (ctr === rel) return i; ctr++; }
+  }
+  return null;
+}
+function targetForVoice(voice, gap) {
+  if (gap == null) return 0;
+  const bit = 5 - (voice - 1);
+  if (!((MT.gapMap[gap] >> bit) & 1)) return 0;
+  let ctr = 0;
+  for (let i = 0; i < gap; i++) if ((MT.gapMap[i] >> bit) & 1) ctr++;
+  return MT.voiceRanges[voice - 1][0] + ctr;
 }
 
 // ---------- MIDI ----------
@@ -108,6 +166,25 @@ function setValue(key, v, { fromDevice = false } = {}) {
   (controls.get(key) || []).forEach((fn) => fn());
   save();
   if (!fromDevice && prev !== v) midi.send(key, v);
+  // LFO voi edited here: move dst to the same kind of target on the new voice,
+  // as the LXR menu does. (A voi from the LXR arrives with its own dst.)
+  const lfo = key.match(/^PAR_VOICE_LFO(\d)$/);
+  if (lfo && !fromDevice && prev !== v) {
+    const tKey = "PAR_TARGET_LFO" + lfo[1];
+    const cur = state.values[tKey];
+    if (cur != null && voiceOfTarget(cur) !== v) setValue(tKey, targetForVoice(v, gapIndex(cur)));
+  }
+}
+
+/** Move a value by delta steps; lists with options step through their entries. */
+function stepValue(m, cur, delta) {
+  if (!m.options) return cur + delta;
+  const opts = m.options;
+  let pos = opts.findIndex((o) => o.v >= cur);
+  if (pos < 0) pos = opts.length - 1;
+  else if (opts[pos].v !== cur && delta > 0) pos -= 1;   // between entries: first step lands on the next one
+  pos = Math.max(0, Math.min(opts.length - 1, pos + delta));
+  return opts[pos].v;
 }
 
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -147,7 +224,7 @@ function attachDrag(target, key, m, stepPx) {
     const fine = e.shiftKey ? 0.2 : 1;
     const dv = Math.round(((startY - e.clientY) / stepPx) * fine);
     if (dv !== 0) target.dataset.dragged = "1";
-    setValue(key, startV + dv);
+    setValue(key, stepValue(meta(key), startV, dv));
   });
   const end = (e) => { if (dragging) { dragging = false; try { target.releasePointerCapture(e.pointerId); } catch (_) {} } };
   target.addEventListener("pointerup", end);
@@ -156,13 +233,13 @@ function attachDrag(target, key, m, stepPx) {
     if (m.disabled) return;
     e.preventDefault();
     const cur = state.values[key] ?? m.min;
-    setValue(key, cur + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 10 : 1));
+    setValue(key, stepValue(meta(key), cur, (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 10 : 1)));
   }, { passive: false });
   target.addEventListener("keydown", (e) => {
     if (m.disabled) return;
     const cur = state.values[key] ?? m.min;
     const map = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 };
-    if (e.key in map) { setValue(key, cur + map[e.key]); e.preventDefault(); }
+    if (e.key in map) { setValue(key, stepValue(meta(key), cur, map[e.key])); e.preventDefault(); }
     else if (e.key === "Home") { setValue(key, m.min); e.preventDefault(); }
     else if (e.key === "End") { setValue(key, m.max); e.preventDefault(); }
   });
@@ -241,10 +318,10 @@ function openMenu(anchor, key, m) {
   closeMenu();
   pop = el("div", { class: "menu-pop", role: "listbox", "aria-label": m.p.long }, document.body);
   const cur = state.values[key];
-  m.list.forEach((label, i) => {
-    const b = el("button", { type: "button", role: "option", text: label, class: i === cur ? "cur" : "" }, pop);
-    b.setAttribute("aria-selected", i === cur ? "true" : "false");
-    b.addEventListener("click", () => { setValue(key, i); closeMenu(); anchor.focus(); });
+  m.options.forEach((o) => {
+    const b = el("button", { type: "button", role: "option", text: o.full || o.label, class: o.v === cur ? "cur" : "" }, pop);
+    b.setAttribute("aria-selected", o.v === cur ? "true" : "false");
+    b.addEventListener("click", () => { setValue(key, o.v); closeMenu(); anchor.focus(); });
   });
   const r = anchor.getBoundingClientRect();
   pop.style.left = Math.min(r.left, window.innerWidth - pop.offsetWidth - 8) + "px";

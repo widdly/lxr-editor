@@ -1450,7 +1450,7 @@ export const LXR = {
    "long": "DstParam",
    "cc": null,
    "nrpn": 21,
-   "excluded": true
+   "excluded": false
   },
   "PAR_VEL_DEST_2": {
    "id": 150,
@@ -1460,7 +1460,7 @@ export const LXR = {
    "long": "DstParam",
    "cc": null,
    "nrpn": 22,
-   "excluded": true
+   "excluded": false
   },
   "PAR_VEL_DEST_3": {
    "id": 151,
@@ -1470,7 +1470,7 @@ export const LXR = {
    "long": "DstParam",
    "cc": null,
    "nrpn": 23,
-   "excluded": true
+   "excluded": false
   },
   "PAR_VEL_DEST_4": {
    "id": 152,
@@ -1480,7 +1480,7 @@ export const LXR = {
    "long": "DstParam",
    "cc": null,
    "nrpn": 24,
-   "excluded": true
+   "excluded": false
   },
   "PAR_VEL_DEST_5": {
    "id": 153,
@@ -1490,7 +1490,7 @@ export const LXR = {
    "long": "DstParam",
    "cc": null,
    "nrpn": 25,
-   "excluded": true
+   "excluded": false
   },
   "PAR_VEL_DEST_6": {
    "id": 154,
@@ -1500,7 +1500,7 @@ export const LXR = {
    "long": "DstParam",
    "cc": null,
    "nrpn": 26,
-   "excluded": true
+   "excluded": false
   },
   "PAR_WAVE_LFO1": {
    "id": 155,
@@ -1570,7 +1570,7 @@ export const LXR = {
    "long": "DstVoice",
    "cc": null,
    "nrpn": 33,
-   "excluded": true
+   "excluded": false
   },
   "PAR_VOICE_LFO2": {
    "id": 162,
@@ -1580,7 +1580,7 @@ export const LXR = {
    "long": "DstVoice",
    "cc": null,
    "nrpn": 34,
-   "excluded": true
+   "excluded": false
   },
   "PAR_VOICE_LFO3": {
    "id": 163,
@@ -1590,7 +1590,7 @@ export const LXR = {
    "long": "DstVoice",
    "cc": null,
    "nrpn": 35,
-   "excluded": true
+   "excluded": false
   },
   "PAR_VOICE_LFO4": {
    "id": 164,
@@ -1600,7 +1600,7 @@ export const LXR = {
    "long": "DstVoice",
    "cc": null,
    "nrpn": 36,
-   "excluded": true
+   "excluded": false
   },
   "PAR_VOICE_LFO5": {
    "id": 165,
@@ -1610,7 +1610,7 @@ export const LXR = {
    "long": "DstVoice",
    "cc": null,
    "nrpn": 37,
-   "excluded": true
+   "excluded": false
   },
   "PAR_VOICE_LFO6": {
    "id": 166,
@@ -1620,7 +1620,7 @@ export const LXR = {
    "long": "DstVoice",
    "cc": null,
    "nrpn": 38,
-   "excluded": true
+   "excluded": false
   },
   "PAR_TARGET_LFO1": {
    "id": 167,
@@ -1630,7 +1630,7 @@ export const LXR = {
    "long": "DstParam",
    "cc": null,
    "nrpn": 39,
-   "excluded": true
+   "excluded": false
   },
   "PAR_TARGET_LFO2": {
    "id": 168,
@@ -1640,7 +1640,7 @@ export const LXR = {
    "long": "DstParam",
    "cc": null,
    "nrpn": 40,
-   "excluded": true
+   "excluded": false
   },
   "PAR_TARGET_LFO3": {
    "id": 169,
@@ -1650,7 +1650,7 @@ export const LXR = {
    "long": "DstParam",
    "cc": null,
    "nrpn": 41,
-   "excluded": true
+   "excluded": false
   },
   "PAR_TARGET_LFO4": {
    "id": 170,
@@ -1660,7 +1660,7 @@ export const LXR = {
    "long": "DstParam",
    "cc": null,
    "nrpn": 42,
-   "excluded": true
+   "excluded": false
   },
   "PAR_TARGET_LFO5": {
    "id": 171,
@@ -1670,7 +1670,7 @@ export const LXR = {
    "long": "DstParam",
    "cc": null,
    "nrpn": 43,
-   "excluded": true
+   "excluded": false
   },
   "PAR_TARGET_LFO6": {
    "id": 172,
@@ -1680,7 +1680,7 @@ export const LXR = {
    "long": "DstParam",
    "cc": null,
    "nrpn": 44,
-   "excluded": true
+   "excluded": false
   },
   "PAR_RETRIGGER_LFO1": {
    "id": 173,
@@ -3027,6 +3027,1348 @@ export const LXR = {
    "prf",
    "all",
    "tot"
+  ]
+ },
+ "modTargets": {
+  "list": [
+   {
+    "param": "PAR_NONE",
+    "short": "",
+    "cat": "",
+    "long": ""
+   },
+   {
+    "param": "PAR_VOICE_DECIMATION_ALL",
+    "short": "srt",
+    "cat": "Voice",
+    "long": "SampleRt"
+   },
+   {
+    "param": "PAR_COARSE1",
+    "short": "coa",
+    "cat": "Oscilltr",
+    "long": "Coarse"
+   },
+   {
+    "param": "PAR_FINE1",
+    "short": "fin",
+    "cat": "Oscilltr",
+    "long": "Fine"
+   },
+   {
+    "param": "PAR_OSC_WAVE_DRUM1",
+    "short": "wav",
+    "cat": "Oscilltr",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_VELOA1",
+    "short": "atk",
+    "cat": "Veloc EG",
+    "long": "Attack"
+   },
+   {
+    "param": "PAR_VELOD1",
+    "short": "dec",
+    "cat": "Veloc EG",
+    "long": "Decay"
+   },
+   {
+    "param": "PAR_VOL_SLOPE1",
+    "short": "slp",
+    "cat": "Veloc EG",
+    "long": "Slope"
+   },
+   {
+    "param": "PAR_MOD_EG1",
+    "short": "dec",
+    "cat": "Mod EG",
+    "long": "Decay"
+   },
+   {
+    "param": "PAR_PITCH_SLOPE1",
+    "short": "slp",
+    "cat": "Veloc EG",
+    "long": "Slope"
+   },
+   {
+    "param": "PAR_MODAMNT1",
+    "short": "mod",
+    "cat": "PitchMod",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_VEL_DEST_1",
+    "short": "dst",
+    "cat": "Velocity",
+    "long": "DstParam"
+   },
+   {
+    "param": "PAR_VELO_MOD_AMT_1",
+    "short": "amt",
+    "cat": "Velocity",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_VOLUME_MOD_ON_OFF1",
+    "short": "vol",
+    "cat": "Velocity",
+    "long": "Vol mod"
+   },
+   {
+    "param": "PAR_FMAMNT1",
+    "short": "amt",
+    "cat": "FM",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_FM_FREQ1",
+    "short": "frq",
+    "cat": "FM",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_MOD_WAVE_DRUM1",
+    "short": "wav",
+    "cat": "Oscilltr",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_MIX_MOD_1",
+    "short": "mod",
+    "cat": "Oscilltr",
+    "long": "Mode"
+   },
+   {
+    "param": "PAR_TRANS1_WAVE",
+    "short": "wav",
+    "cat": "Transnt",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_TRANS1_VOL",
+    "short": "vol",
+    "cat": "Transnt",
+    "long": "Volume"
+   },
+   {
+    "param": "PAR_TRANS1_FREQ",
+    "short": "frq",
+    "cat": "Transnt",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_FILTER_FREQ_1",
+    "short": "frq",
+    "cat": "Filter",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_RESO_1",
+    "short": "res",
+    "cat": "Filter",
+    "long": "Resnance"
+   },
+   {
+    "param": "PAR_FILTER_TYPE_1",
+    "short": "typ",
+    "cat": "Filter",
+    "long": "Type"
+   },
+   {
+    "param": "PAR_FILTER_DRIVE_1",
+    "short": "drv",
+    "cat": "Filter",
+    "long": "Overdriv"
+   },
+   {
+    "param": "PAR_FREQ_LFO1",
+    "short": "frq",
+    "cat": "LFO",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_SYNC_LFO1",
+    "short": "snc",
+    "cat": "LFO",
+    "long": "ClockSnc"
+   },
+   {
+    "param": "PAR_AMOUNT_LFO1",
+    "short": "mod",
+    "cat": "LFO",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_WAVE_LFO1",
+    "short": "wav",
+    "cat": "LFO",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_RETRIGGER_LFO1",
+    "short": "rtg",
+    "cat": "LFO",
+    "long": "Retriggr"
+   },
+   {
+    "param": "PAR_OFFSET_LFO1",
+    "short": "ofs",
+    "cat": "LFO",
+    "long": "Offset"
+   },
+   {
+    "param": "PAR_VOL1",
+    "short": "vol",
+    "cat": "Voice",
+    "long": "Volume"
+   },
+   {
+    "param": "PAR_PAN1",
+    "short": "pan",
+    "cat": "Voice",
+    "long": "Panning"
+   },
+   {
+    "param": "PAR_VOICE_DECIMATION1",
+    "short": "srt",
+    "cat": "Voice",
+    "long": "SampleRt"
+   },
+   {
+    "param": "PAR_DRIVE1",
+    "short": "drv",
+    "cat": "Voice",
+    "long": "Overdriv"
+   },
+   {
+    "param": "PAR_ENVELOPE_POSITION_1",
+    "short": "egp",
+    "cat": "Veloc EG",
+    "long": "Position"
+   },
+   {
+    "param": "PAR_MORPH_DRUM1",
+    "short": "mrv",
+    "cat": "Individ",
+    "long": "MrphVoice"
+   },
+   {
+    "param": "PAR_COARSE2",
+    "short": "coa",
+    "cat": "Oscilltr",
+    "long": "Coarse"
+   },
+   {
+    "param": "PAR_FINE2",
+    "short": "fin",
+    "cat": "Oscilltr",
+    "long": "Fine"
+   },
+   {
+    "param": "PAR_OSC_WAVE_DRUM2",
+    "short": "wav",
+    "cat": "Oscilltr",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_VELOA2",
+    "short": "atk",
+    "cat": "Veloc EG",
+    "long": "Attack"
+   },
+   {
+    "param": "PAR_VELOD2",
+    "short": "dec",
+    "cat": "Veloc EG",
+    "long": "Decay"
+   },
+   {
+    "param": "PAR_VOL_SLOPE2",
+    "short": "slp",
+    "cat": "Veloc EG",
+    "long": "Slope"
+   },
+   {
+    "param": "PAR_MOD_EG2",
+    "short": "dec",
+    "cat": "Mod EG",
+    "long": "Decay"
+   },
+   {
+    "param": "PAR_PITCH_SLOPE2",
+    "short": "slp",
+    "cat": "Veloc EG",
+    "long": "Slope"
+   },
+   {
+    "param": "PAR_MODAMNT2",
+    "short": "mod",
+    "cat": "PitchMod",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_VEL_DEST_2",
+    "short": "dst",
+    "cat": "Velocity",
+    "long": "DstParam"
+   },
+   {
+    "param": "PAR_VELO_MOD_AMT_2",
+    "short": "amt",
+    "cat": "Velocity",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_VOLUME_MOD_ON_OFF2",
+    "short": "vol",
+    "cat": "Velocity",
+    "long": "Vol mod"
+   },
+   {
+    "param": "PAR_FMAMNT2",
+    "short": "amt",
+    "cat": "FM",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_FM_FREQ2",
+    "short": "frq",
+    "cat": "FM",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_MOD_WAVE_DRUM2",
+    "short": "wav",
+    "cat": "Oscilltr",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_MIX_MOD_2",
+    "short": "mod",
+    "cat": "Oscilltr",
+    "long": "Mode"
+   },
+   {
+    "param": "PAR_TRANS2_WAVE",
+    "short": "wav",
+    "cat": "Transnt",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_TRANS2_VOL",
+    "short": "vol",
+    "cat": "Transnt",
+    "long": "Volume"
+   },
+   {
+    "param": "PAR_TRANS2_FREQ",
+    "short": "frq",
+    "cat": "Transnt",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_FILTER_FREQ_2",
+    "short": "frq",
+    "cat": "Filter",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_RESO_2",
+    "short": "res",
+    "cat": "Filter",
+    "long": "Resnance"
+   },
+   {
+    "param": "PAR_FILTER_TYPE_2",
+    "short": "typ",
+    "cat": "Filter",
+    "long": "Type"
+   },
+   {
+    "param": "PAR_FILTER_DRIVE_2",
+    "short": "drv",
+    "cat": "Filter",
+    "long": "Overdriv"
+   },
+   {
+    "param": "PAR_FREQ_LFO2",
+    "short": "frq",
+    "cat": "LFO",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_SYNC_LFO2",
+    "short": "snc",
+    "cat": "LFO",
+    "long": "ClockSnc"
+   },
+   {
+    "param": "PAR_AMOUNT_LFO2",
+    "short": "mod",
+    "cat": "LFO",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_WAVE_LFO2",
+    "short": "wav",
+    "cat": "LFO",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_RETRIGGER_LFO2",
+    "short": "rtg",
+    "cat": "LFO",
+    "long": "Retriggr"
+   },
+   {
+    "param": "PAR_OFFSET_LFO2",
+    "short": "ofs",
+    "cat": "LFO",
+    "long": "Offset"
+   },
+   {
+    "param": "PAR_VOL2",
+    "short": "vol",
+    "cat": "Voice",
+    "long": "Volume"
+   },
+   {
+    "param": "PAR_PAN2",
+    "short": "pan",
+    "cat": "Voice",
+    "long": "Panning"
+   },
+   {
+    "param": "PAR_VOICE_DECIMATION2",
+    "short": "srt",
+    "cat": "Voice",
+    "long": "SampleRt"
+   },
+   {
+    "param": "PAR_DRIVE2",
+    "short": "drv",
+    "cat": "Voice",
+    "long": "Overdriv"
+   },
+   {
+    "param": "PAR_ENVELOPE_POSITION_2",
+    "short": "egp",
+    "cat": "Veloc EG",
+    "long": "Position"
+   },
+   {
+    "param": "PAR_MORPH_DRUM2",
+    "short": "mrv",
+    "cat": "Individ",
+    "long": "MrphVoice"
+   },
+   {
+    "param": "PAR_COARSE3",
+    "short": "coa",
+    "cat": "Oscilltr",
+    "long": "Coarse"
+   },
+   {
+    "param": "PAR_FINE3",
+    "short": "fin",
+    "cat": "Oscilltr",
+    "long": "Fine"
+   },
+   {
+    "param": "PAR_OSC_WAVE_DRUM3",
+    "short": "wav",
+    "cat": "Oscilltr",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_VELOA3",
+    "short": "atk",
+    "cat": "Veloc EG",
+    "long": "Attack"
+   },
+   {
+    "param": "PAR_VELOD3",
+    "short": "dec",
+    "cat": "Veloc EG",
+    "long": "Decay"
+   },
+   {
+    "param": "PAR_VOL_SLOPE3",
+    "short": "slp",
+    "cat": "Veloc EG",
+    "long": "Slope"
+   },
+   {
+    "param": "PAR_MOD_EG3",
+    "short": "dec",
+    "cat": "Mod EG",
+    "long": "Decay"
+   },
+   {
+    "param": "PAR_PITCH_SLOPE3",
+    "short": "slp",
+    "cat": "Veloc EG",
+    "long": "Slope"
+   },
+   {
+    "param": "PAR_MODAMNT3",
+    "short": "mod",
+    "cat": "PitchMod",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_VEL_DEST_3",
+    "short": "dst",
+    "cat": "Velocity",
+    "long": "DstParam"
+   },
+   {
+    "param": "PAR_VELO_MOD_AMT_3",
+    "short": "amt",
+    "cat": "Velocity",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_VOLUME_MOD_ON_OFF3",
+    "short": "vol",
+    "cat": "Velocity",
+    "long": "Vol mod"
+   },
+   {
+    "param": "PAR_FMAMNT3",
+    "short": "amt",
+    "cat": "FM",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_FM_FREQ3",
+    "short": "frq",
+    "cat": "FM",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_MOD_WAVE_DRUM3",
+    "short": "wav",
+    "cat": "Oscilltr",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_MIX_MOD_3",
+    "short": "mod",
+    "cat": "Oscilltr",
+    "long": "Mode"
+   },
+   {
+    "param": "PAR_TRANS3_WAVE",
+    "short": "wav",
+    "cat": "Transnt",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_TRANS3_VOL",
+    "short": "vol",
+    "cat": "Transnt",
+    "long": "Volume"
+   },
+   {
+    "param": "PAR_TRANS3_FREQ",
+    "short": "frq",
+    "cat": "Transnt",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_FILTER_FREQ_3",
+    "short": "frq",
+    "cat": "Filter",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_RESO_3",
+    "short": "res",
+    "cat": "Filter",
+    "long": "Resnance"
+   },
+   {
+    "param": "PAR_FILTER_TYPE_3",
+    "short": "typ",
+    "cat": "Filter",
+    "long": "Type"
+   },
+   {
+    "param": "PAR_FILTER_DRIVE_3",
+    "short": "drv",
+    "cat": "Filter",
+    "long": "Overdriv"
+   },
+   {
+    "param": "PAR_FREQ_LFO3",
+    "short": "frq",
+    "cat": "LFO",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_SYNC_LFO3",
+    "short": "snc",
+    "cat": "LFO",
+    "long": "ClockSnc"
+   },
+   {
+    "param": "PAR_AMOUNT_LFO3",
+    "short": "mod",
+    "cat": "LFO",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_WAVE_LFO3",
+    "short": "wav",
+    "cat": "LFO",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_RETRIGGER_LFO3",
+    "short": "rtg",
+    "cat": "LFO",
+    "long": "Retriggr"
+   },
+   {
+    "param": "PAR_OFFSET_LFO3",
+    "short": "ofs",
+    "cat": "LFO",
+    "long": "Offset"
+   },
+   {
+    "param": "PAR_VOL3",
+    "short": "vol",
+    "cat": "Voice",
+    "long": "Volume"
+   },
+   {
+    "param": "PAR_PAN3",
+    "short": "pan",
+    "cat": "Voice",
+    "long": "Panning"
+   },
+   {
+    "param": "PAR_VOICE_DECIMATION3",
+    "short": "srt",
+    "cat": "Voice",
+    "long": "SampleRt"
+   },
+   {
+    "param": "PAR_DRIVE3",
+    "short": "drv",
+    "cat": "Voice",
+    "long": "Overdriv"
+   },
+   {
+    "param": "PAR_ENVELOPE_POSITION_3",
+    "short": "egp",
+    "cat": "Veloc EG",
+    "long": "Position"
+   },
+   {
+    "param": "PAR_MORPH_DRUM3",
+    "short": "mrv",
+    "cat": "Individ",
+    "long": "MrphVoice"
+   },
+   {
+    "param": "PAR_COARSE4",
+    "short": "coa",
+    "cat": "Oscilltr",
+    "long": "Coarse"
+   },
+   {
+    "param": "PAR_FINE4",
+    "short": "fin",
+    "cat": "Oscilltr",
+    "long": "Fine"
+   },
+   {
+    "param": "PAR_NOISE_FREQ1",
+    "short": "noi",
+    "cat": "Noise",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_MIX1",
+    "short": "mix",
+    "cat": "Nois/Osc",
+    "long": "Mix"
+   },
+   {
+    "param": "PAR_OSC_WAVE_SNARE",
+    "short": "wav",
+    "cat": "Oscilltr",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_VELOA4",
+    "short": "atk",
+    "cat": "Veloc EG",
+    "long": "Attack"
+   },
+   {
+    "param": "PAR_VELOD4",
+    "short": "dec",
+    "cat": "Veloc EG",
+    "long": "Decay"
+   },
+   {
+    "param": "PAR_REPEAT4",
+    "short": "rpt",
+    "cat": "Veloc EG",
+    "long": "RepeatCt"
+   },
+   {
+    "param": "PAR_VOL_SLOPE4",
+    "short": "slp",
+    "cat": "Veloc EG",
+    "long": "Slope"
+   },
+   {
+    "param": "PAR_MOD_EG4",
+    "short": "dec",
+    "cat": "Mod EG",
+    "long": "Decay"
+   },
+   {
+    "param": "PAR_PITCH_SLOPE4",
+    "short": "slp",
+    "cat": "Veloc EG",
+    "long": "Slope"
+   },
+   {
+    "param": "PAR_MODAMNT4",
+    "short": "mod",
+    "cat": "PitchMod",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_VEL_DEST_4",
+    "short": "dst",
+    "cat": "Velocity",
+    "long": "DstParam"
+   },
+   {
+    "param": "PAR_VELO_MOD_AMT_4",
+    "short": "amt",
+    "cat": "Velocity",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_VOLUME_MOD_ON_OFF4",
+    "short": "vol",
+    "cat": "Velocity",
+    "long": "Vol mod"
+   },
+   {
+    "param": "PAR_TRANS4_WAVE",
+    "short": "wav",
+    "cat": "Transnt",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_TRANS4_VOL",
+    "short": "vol",
+    "cat": "Transnt",
+    "long": "Volume"
+   },
+   {
+    "param": "PAR_TRANS4_FREQ",
+    "short": "frq",
+    "cat": "Transnt",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_FILTER_FREQ_4",
+    "short": "frq",
+    "cat": "Filter",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_RESO_4",
+    "short": "res",
+    "cat": "Filter",
+    "long": "Resnance"
+   },
+   {
+    "param": "PAR_FILTER_TYPE_4",
+    "short": "typ",
+    "cat": "Filter",
+    "long": "Type"
+   },
+   {
+    "param": "PAR_FILTER_DRIVE_4",
+    "short": "drv",
+    "cat": "Filter",
+    "long": "Overdriv"
+   },
+   {
+    "param": "PAR_FREQ_LFO4",
+    "short": "frq",
+    "cat": "LFO",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_SYNC_LFO4",
+    "short": "snc",
+    "cat": "LFO",
+    "long": "ClockSnc"
+   },
+   {
+    "param": "PAR_AMOUNT_LFO4",
+    "short": "mod",
+    "cat": "LFO",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_WAVE_LFO4",
+    "short": "wav",
+    "cat": "LFO",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_RETRIGGER_LFO4",
+    "short": "rtg",
+    "cat": "LFO",
+    "long": "Retriggr"
+   },
+   {
+    "param": "PAR_OFFSET_LFO4",
+    "short": "ofs",
+    "cat": "LFO",
+    "long": "Offset"
+   },
+   {
+    "param": "PAR_VOL4",
+    "short": "vol",
+    "cat": "Voice",
+    "long": "Volume"
+   },
+   {
+    "param": "PAR_PAN4",
+    "short": "pan",
+    "cat": "Voice",
+    "long": "Panning"
+   },
+   {
+    "param": "PAR_VOICE_DECIMATION4",
+    "short": "srt",
+    "cat": "Voice",
+    "long": "SampleRt"
+   },
+   {
+    "param": "PAR_SNARE_DISTORTION",
+    "short": "drv",
+    "cat": "Voice",
+    "long": "Overdriv"
+   },
+   {
+    "param": "PAR_ENVELOPE_POSITION_4",
+    "short": "egp",
+    "cat": "Veloc EG",
+    "long": "Position"
+   },
+   {
+    "param": "PAR_MORPH_SNARE",
+    "short": "mrv",
+    "cat": "Individ",
+    "long": "MrphVoice"
+   },
+   {
+    "param": "PAR_COARSE5",
+    "short": "coa",
+    "cat": "Oscilltr",
+    "long": "Coarse"
+   },
+   {
+    "param": "PAR_FINE5",
+    "short": "fin",
+    "cat": "Oscilltr",
+    "long": "Fine"
+   },
+   {
+    "param": "PAR_WAVE1_CYM",
+    "short": "wav",
+    "cat": "Oscilltr",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_VELOA5",
+    "short": "atk",
+    "cat": "Veloc EG",
+    "long": "Attack"
+   },
+   {
+    "param": "PAR_VELOD5",
+    "short": "dec",
+    "cat": "Veloc EG",
+    "long": "Decay"
+   },
+   {
+    "param": "PAR_REPEAT5",
+    "short": "rpt",
+    "cat": "Veloc EG",
+    "long": "RepeatCt"
+   },
+   {
+    "param": "PAR_VOL_SLOPE5",
+    "short": "slp",
+    "cat": "Veloc EG",
+    "long": "Slope"
+   },
+   {
+    "param": "PAR_VEL_DEST_5",
+    "short": "dst",
+    "cat": "Velocity",
+    "long": "DstParam"
+   },
+   {
+    "param": "PAR_VELO_MOD_AMT_5",
+    "short": "amt",
+    "cat": "Velocity",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_VOLUME_MOD_ON_OFF5",
+    "short": "vol",
+    "cat": "Velocity",
+    "long": "Vol mod"
+   },
+   {
+    "param": "PAR_MOD_OSC_F1_CYM",
+    "short": "f1",
+    "cat": "Mod Osc",
+    "long": "Freqcy 1"
+   },
+   {
+    "param": "PAR_MOD_OSC_F2_CYM",
+    "short": "f2",
+    "cat": "Mod Osc",
+    "long": "Freqcy 2"
+   },
+   {
+    "param": "PAR_MOD_OSC_GAIN1_CYM",
+    "short": "g1",
+    "cat": "Mod Osc",
+    "long": "Gain 1"
+   },
+   {
+    "param": "PAR_MOD_OSC_GAIN2_CYM",
+    "short": "g2",
+    "cat": "Mod Osc",
+    "long": "Gain 2"
+   },
+   {
+    "param": "PAR_WAVE2_CYM",
+    "short": "wav",
+    "cat": "Oscilltr",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_WAVE3_CYM",
+    "short": "wav",
+    "cat": "Oscilltr",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_TRANS5_WAVE",
+    "short": "wav",
+    "cat": "Transnt",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_TRANS5_VOL",
+    "short": "vol",
+    "cat": "Transnt",
+    "long": "Volume"
+   },
+   {
+    "param": "PAR_TRANS5_FREQ",
+    "short": "frq",
+    "cat": "Transnt",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_FILTER_FREQ_5",
+    "short": "frq",
+    "cat": "Filter",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_RESO_5",
+    "short": "res",
+    "cat": "Filter",
+    "long": "Resnance"
+   },
+   {
+    "param": "PAR_FILTER_TYPE_5",
+    "short": "typ",
+    "cat": "Filter",
+    "long": "Type"
+   },
+   {
+    "param": "PAR_FILTER_DRIVE_5",
+    "short": "drv",
+    "cat": "Filter",
+    "long": "Overdriv"
+   },
+   {
+    "param": "PAR_FREQ_LFO5",
+    "short": "frq",
+    "cat": "LFO",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_SYNC_LFO5",
+    "short": "snc",
+    "cat": "LFO",
+    "long": "ClockSnc"
+   },
+   {
+    "param": "PAR_AMOUNT_LFO5",
+    "short": "mod",
+    "cat": "LFO",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_WAVE_LFO5",
+    "short": "wav",
+    "cat": "LFO",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_RETRIGGER_LFO5",
+    "short": "rtg",
+    "cat": "LFO",
+    "long": "Retriggr"
+   },
+   {
+    "param": "PAR_OFFSET_LFO5",
+    "short": "ofs",
+    "cat": "LFO",
+    "long": "Offset"
+   },
+   {
+    "param": "PAR_VOL5",
+    "short": "vol",
+    "cat": "Voice",
+    "long": "Volume"
+   },
+   {
+    "param": "PAR_PAN5",
+    "short": "pan",
+    "cat": "Voice",
+    "long": "Panning"
+   },
+   {
+    "param": "PAR_VOICE_DECIMATION5",
+    "short": "srt",
+    "cat": "Voice",
+    "long": "SampleRt"
+   },
+   {
+    "param": "PAR_CYMBAL_DISTORTION",
+    "short": "drv",
+    "cat": "Voice",
+    "long": "Overdriv"
+   },
+   {
+    "param": "PAR_ENVELOPE_POSITION_5",
+    "short": "egp",
+    "cat": "Veloc EG",
+    "long": "Position"
+   },
+   {
+    "param": "PAR_MORPH_CYM",
+    "short": "mrv",
+    "cat": "Individ",
+    "long": "MrphVoice"
+   },
+   {
+    "param": "PAR_COARSE6",
+    "short": "coa",
+    "cat": "Oscilltr",
+    "long": "Coarse"
+   },
+   {
+    "param": "PAR_FINE6",
+    "short": "fin",
+    "cat": "Oscilltr",
+    "long": "Fine"
+   },
+   {
+    "param": "PAR_WAVE1_HH",
+    "short": "wav",
+    "cat": "Oscilltr",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_VELOA6",
+    "short": "atk",
+    "cat": "Veloc EG",
+    "long": "Attack"
+   },
+   {
+    "param": "PAR_VELOD6_CLOSED",
+    "short": "d1",
+    "cat": "Veloc EG",
+    "long": "Dcy Clsd"
+   },
+   {
+    "param": "PAR_VELOD6_OPEN",
+    "short": "d2",
+    "cat": "Veloc EG",
+    "long": "Dcy Open"
+   },
+   {
+    "param": "PAR_VOL_SLOPE6",
+    "short": "slp",
+    "cat": "Veloc EG",
+    "long": "Slope"
+   },
+   {
+    "param": "PAR_VEL_DEST_6",
+    "short": "dst",
+    "cat": "Velocity",
+    "long": "DstParam"
+   },
+   {
+    "param": "PAR_VELO_MOD_AMT_6",
+    "short": "amt",
+    "cat": "Velocity",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_VOLUME_MOD_ON_OFF6",
+    "short": "vol",
+    "cat": "Velocity",
+    "long": "Vol mod"
+   },
+   {
+    "param": "PAR_MOD_OSC_F1",
+    "short": "f1",
+    "cat": "Mod Osc",
+    "long": "Freqcy 1"
+   },
+   {
+    "param": "PAR_MOD_OSC_F2",
+    "short": "f2",
+    "cat": "Mod Osc",
+    "long": "Freqcy 2"
+   },
+   {
+    "param": "PAR_MOD_OSC_GAIN1",
+    "short": "g1",
+    "cat": "Mod Osc",
+    "long": "Gain 1"
+   },
+   {
+    "param": "PAR_MOD_OSC_GAIN2",
+    "short": "g2",
+    "cat": "Mod Osc",
+    "long": "Gain 2"
+   },
+   {
+    "param": "PAR_WAVE2_HH",
+    "short": "wav",
+    "cat": "Oscilltr",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_WAVE3_HH",
+    "short": "wav",
+    "cat": "Oscilltr",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_TRANS6_WAVE",
+    "short": "wav",
+    "cat": "Transnt",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_TRANS6_VOL",
+    "short": "vol",
+    "cat": "Transnt",
+    "long": "Volume"
+   },
+   {
+    "param": "PAR_TRANS6_FREQ",
+    "short": "frq",
+    "cat": "Transnt",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_FILTER_FREQ_6",
+    "short": "frq",
+    "cat": "Filter",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_RESO_6",
+    "short": "res",
+    "cat": "Filter",
+    "long": "Resnance"
+   },
+   {
+    "param": "PAR_FILTER_TYPE_6",
+    "short": "typ",
+    "cat": "Filter",
+    "long": "Type"
+   },
+   {
+    "param": "PAR_FILTER_DRIVE_6",
+    "short": "drv",
+    "cat": "Filter",
+    "long": "Overdriv"
+   },
+   {
+    "param": "PAR_FREQ_LFO6",
+    "short": "frq",
+    "cat": "LFO",
+    "long": "Frequncy"
+   },
+   {
+    "param": "PAR_SYNC_LFO6",
+    "short": "snc",
+    "cat": "LFO",
+    "long": "ClockSnc"
+   },
+   {
+    "param": "PAR_AMOUNT_LFO6",
+    "short": "mod",
+    "cat": "LFO",
+    "long": "Amount"
+   },
+   {
+    "param": "PAR_WAVE_LFO6",
+    "short": "wav",
+    "cat": "LFO",
+    "long": "Waveform"
+   },
+   {
+    "param": "PAR_RETRIGGER_LFO6",
+    "short": "rtg",
+    "cat": "LFO",
+    "long": "Retriggr"
+   },
+   {
+    "param": "PAR_OFFSET_LFO6",
+    "short": "ofs",
+    "cat": "LFO",
+    "long": "Offset"
+   },
+   {
+    "param": "PAR_VOL6",
+    "short": "vol",
+    "cat": "Voice",
+    "long": "Volume"
+   },
+   {
+    "param": "PAR_PAN6",
+    "short": "pan",
+    "cat": "Voice",
+    "long": "Panning"
+   },
+   {
+    "param": "PAR_VOICE_DECIMATION6",
+    "short": "srt",
+    "cat": "Voice",
+    "long": "SampleRt"
+   },
+   {
+    "param": "PAR_HAT_DISTORTION",
+    "short": "drv",
+    "cat": "Voice",
+    "long": "Overdriv"
+   },
+   {
+    "param": "PAR_ENVELOPE_POSITION_6",
+    "short": "egp",
+    "cat": "Veloc EG",
+    "long": "Position"
+   },
+   {
+    "param": "PAR_MORPH_HIHAT",
+    "short": "mrv",
+    "cat": "Individ",
+    "long": "MrphVoice"
+   }
+  ],
+  "voiceRanges": [
+   [
+    2,
+    36
+   ],
+   [
+    37,
+    71
+   ],
+   [
+    72,
+    106
+   ],
+   [
+    107,
+    140
+   ],
+   [
+    141,
+    175
+   ],
+   [
+    176,
+    210
+   ]
+  ],
+  "gapMap": [
+   63,
+   63,
+   4,
+   4,
+   63,
+   63,
+   63,
+   1,
+   6,
+   63,
+   60,
+   60,
+   60,
+   63,
+   63,
+   63,
+   3,
+   3,
+   3,
+   3,
+   56,
+   56,
+   59,
+   3,
+   56,
+   63,
+   63,
+   63,
+   63,
+   63,
+   63,
+   63,
+   63,
+   63,
+   63,
+   63,
+   63,
+   63,
+   63,
+   63,
+   63,
+   63,
+   63,
+   1
   ]
  },
  "text": {

@@ -190,11 +190,14 @@ def main():
     m = re.search(r"valueNames\s*\[\s*NUM_NAMES\s*\]\s*PROGMEM\s*=\s*\{(.*?)\n\s*\}\s*;", preprocess(menu_c), flags=re.S)
     triples = re.findall(r"\{\s*(SHORT_\w+)\s*,\s*(CAT_\w+)\s*,\s*(LONG_\w+)\s*\}", strip_comments(m.group(1)))
     text_by_index = {v: k for k, v in text_enum.items()}
-    label_of_text = {}
-    for i, (s, _c, l) in enumerate(triples):
+    cat_enum = parse_enum(menu_h, "catNamesEnum")
+    cat_str = parse_string_rows(text_h, "catNames")
+    label_of_text, cat_of_text = {}, {}
+    for i, (s, c, l) in enumerate(triples):
         tname = text_by_index.get(i)
         if tname:
             label_of_text[tname] = (short_str[short_enum[s]].strip(), long_str[long_enum[l]].strip())
+            cat_of_text[tname] = cat_str[cat_enum[c]].strip()
 
     # menuPages.h: TEXT_ label used for each PAR_ (first occurrence wins)
     label_of_par = {}
@@ -223,8 +226,9 @@ def main():
     for n, p in cc_tab.items():
         addr.setdefault(p, {})["cc"] = n  # CC preferred when both exist (as firmware TX)
 
-    # The 18 target selectors Catalyst keeps out of MIDI TX (unverified value domain).
-    excluded = re.compile(r"PAR_(VEL_DEST_|VOICE_LFO|TARGET_LFO)\d$")
+    # Target selectors are exchanged over MIDI only by firmware with the Session
+    # 042 change (midi-kit-dump branch); nothing is excluded any more.
+    excluded = re.compile(r"(?!)")
     params = {}
     for name in sorted(set(label_of_par) | set(addr), key=lambda n: par.get(n, 9999)):
         if name not in par:
@@ -238,7 +242,23 @@ def main():
             "excluded": bool(excluded.match(name)),
         }
 
+    # Modulation target list (LFO dst / velocity dst values are indices into it),
+    # per-voice sections and the gap map used when LFO voi changes (Cc2Text.c).
+    cc2 = strip_comments(preprocess(read(os.path.join(avr, "Menu", "Cc2Text.c"))))
+    m = re.search(r"modTargets\s*\[[^\]]*\][^=]*=\s*\{(.*?)\}\s*;", cc2, flags=re.S)
+    targets = []
+    for t, p in re.findall(r"\{\s*(TEXT_\w+)\s*,\s*(PAR_\w+)\s*\}", m.group(1)):
+        short, long_ = label_of_text.get(t, ("", ""))
+        targets.append({"param": p, "short": short, "cat": cat_of_text.get(t, ""), "long": long_})
+    m = re.search(r"modTargetVoiceOffsets\s*\[\s*6\s*\][^=]*=\s*\{(.*?)\}\s*;", cc2, flags=re.S)
+    voice_ranges = [[int(a), int(b)] for a, b in re.findall(r"\{\s*(\d+)\s*,\s*(\d+)\s*\}", m.group(1))]
+    m = re.search(r"modTargetGapMap\s*\[\s*\][^=]*=\s*\{(.*?)\}\s*;", cc2, flags=re.S)
+    gap_map = [int(x, 16) for x in re.findall(r"0x[0-9A-Fa-f]+", m.group(1))]
+    if len(voice_ranges) != 6 or not targets or not gap_map:
+        raise SystemExit("modulation target tables not found")
+
     data = {"source": "Catalyst firmware", "params": params, "lists": lists,
+            "modTargets": {"list": targets, "voiceRanges": voice_ranges, "gapMap": gap_map},
             "text": {"off": "off", "on": "on", "mix": "mix", "fm": "fm", "any": "any"}}
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w", encoding="utf-8", newline="\n") as f:

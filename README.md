@@ -20,8 +20,11 @@ Each voice page is laid out like its signal-flow diagram, with knobs in the bloc
 - **Get** reads every voice's values from the LXR (needs the Catalyst kit dump, NRPN 97, on the
   `midi-kit-dump` firmware branch). Values show `--` until set here or received.
 - **Send all** sends every value the editor knows. **Save**/**Load** use patch files on your computer.
-- Greyed out: LFO `voi`/`dst` and velocity `dst` (Catalyst does not exchange these over MIDI yet)
-  and `len` (no MIDI address). Set those on the LXR.
+- LFO `dst` and velocity `dst` list the targets of one voice, named as on the LXR. Changing
+  LFO `voi` moves `dst` to the same kind of target on the new voice, as the LXR menu does.
+  Velocity `dst` is not offered as a target. These need the `midi-kit-dump` firmware (Session 042):
+  stock Catalyst stores them from MIDI but does not apply them.
+- Greyed out: `len` (no MIDI address). Set it on the LXR.
 
 Sending is paced (one parameter every 3 ms, latest value wins), so knob sweeps and Send all
 don't flood the LXR's front panel.
