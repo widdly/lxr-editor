@@ -1,5 +1,5 @@
 import { LXR } from "./params.js";
-import { VOICES, CANVAS } from "./layout.js";
+import { VOICES, CANVAS, MIX_DRIPS } from "./layout.js";
 import { LxrMidi } from "./midi.js";
 
 const PARAMS = LXR.params;
@@ -342,13 +342,17 @@ document.addEventListener("pointerdown", (e) => { if (pop && !pop.contains(e.tar
 const diagram = document.getElementById("diagram");
 const wrapEl = document.getElementById("diagram-wrap");
 
+// "id:side" or "id:side+offset": a point on a block edge, offset along it
+// from the edge's centre (used where an arrow enters a block off-centre).
 function anchor(rects, spec) {
-  const [id, side] = spec.split(":");
+  const [id, rest] = spec.split(":");
+  const side = rest[0];
+  const off = Number(rest.slice(1) || 0);
   const r = rects[id];
-  if (side === "t") return [r.x + r.w / 2, r.y];
-  if (side === "b") return [r.x + r.w / 2, r.y + r.h];
-  if (side === "l") return [r.x, r.y + r.h / 2];
-  return [r.x + r.w, r.y + r.h / 2];
+  if (side === "t") return [r.x + r.w / 2 + off, r.y];
+  if (side === "b") return [r.x + r.w / 2 + off, r.y + r.h];
+  if (side === "l") return [r.x, r.y + r.h / 2 + off];
+  return [r.x + r.w, r.y + r.h / 2 + off];
 }
 function route(a, b, fromSide, toSide) {
   const [x0, y0] = a, [x1, y1] = b;
@@ -367,14 +371,52 @@ function route(a, b, fromSide, toSide) {
   return [a, [x0, y1], b];
 }
 
-function dripPath(x, y, w, h) {
-  // Paint drip under the MIX group, after the diagrams.
-  const b = y + h;
-  return `M${x} ${y} H${x + w} V${b + 40}
-    q-6 34 -10 0 V${b + 8} q-4 22 -10 4 V${b + 18}
-    q-5 40 -12 6 V${b + 2} H${x + w - 70} q-3 26 -10 6 V${b + 6}
-    q-6 48 -13 4 V${b} H${x + 40} q-4 30 -11 8 V${b + 4}
-    q-6 22 -12 0 Q${x + 4} ${b - 10} ${x} ${b - 40} Z`;
+// One paint drip hanging from y0: a flared neck, a slightly narrowing run and
+// a round bead at the end, after the drips in the LXR diagrams.
+function dripPath(cx, y0, w, len) {
+  const r = w / 2, f = Math.max(4, w * 0.55), bead = w * 0.62, yb = y0 + len;
+  const n = (v) => v.toFixed(1);
+  return `M${n(cx - r - f)} ${n(y0)} C${n(cx - r)} ${n(y0)} ${n(cx - r)} ${n(y0 + f * 0.8)} ${n(cx - r)} ${n(y0 + f * 1.6)}` +
+    ` L${n(cx - r * 0.82)} ${n(yb - bead)}` +
+    ` C${n(cx - bead * 1.3)} ${n(yb - bead * 0.1)} ${n(cx - bead)} ${n(yb + bead)} ${n(cx)} ${n(yb + bead)}` +
+    ` C${n(cx + bead)} ${n(yb + bead)} ${n(cx + bead * 1.3)} ${n(yb - bead * 0.1)} ${n(cx + r * 0.82)} ${n(yb - bead)}` +
+    ` L${n(cx + r)} ${n(y0 + f * 1.6)} C${n(cx + r)} ${n(y0 + f * 0.8)} ${n(cx + r)} ${n(y0)} ${n(cx + r + f)} ${n(y0)} Z`;
+}
+
+// The MIX drips: the paint sags along the group's bottom-left edge, long runs
+// fall on the far left (clear of CLICK), shorter ones above CLICK, and a couple
+// of drops have broken off. Positions are relative to the group corner.
+function drawDrips(layer) {
+  const { x, y, clickLeft, clickTop } = MIX_DRIPS;
+  const top = y - 1;                               // overlap the group edge: no seam
+  const room = clickTop - top - 12;                // short drips stay above CLICK
+  const g = (d) => el("svg:path", { d, fill: "#8CC63F" }, layer);
+
+  // pooled, wavy lower edge where the paint gathers before running
+  g(`M${x} ${top} L${x} ${top + 14} C${x + 14} ${top + 22} ${x + 30} ${top + 20} ${x + 42} ${top + 13}` +
+    ` C${x + 56} ${top + 6} ${x + 70} ${top + 16} ${x + 86} ${top + 11}` +
+    ` C${x + 104} ${top + 6} ${x + 122} ${top + 12} ${x + 140} ${top + 7}` +
+    ` C${x + 162} ${top + 2} ${x + 186} ${top + 6} ${x + 214} ${top} Z`);
+
+  const drips = [
+    { dx: 9, w: 9, len: 34 },
+    { dx: 26, w: 22, len: 182 },
+    { dx: 50, w: 13, len: 118 },
+    { dx: 68, w: 9, len: 70 },
+    { dx: 96, w: 14, len: Math.min(34, room) },
+    { dx: 121, w: 8, len: Math.min(22, room) },
+    { dx: 152, w: 11, len: Math.min(30, room) },
+    { dx: 184, w: 6, len: Math.min(14, room) },
+  ];
+  for (const d of drips) {
+    // long runs must stay left of CLICK on the drum and snare pages
+    if (d.len > room && x + d.dx + d.w > clickLeft - 4) continue;
+    g(dripPath(x + d.dx, top, d.w, d.len));
+  }
+  // drops that have broken off the two longest runs
+  el("svg:ellipse", { cx: x + 26, cy: top + 182 + 50, rx: 8, ry: 11, fill: "#8CC63F" }, layer);
+  el("svg:ellipse", { cx: x + 50, cy: top + 118 + 34, rx: 5, ry: 7, fill: "#8CC63F" }, layer);
+  el("svg:circle", { cx: x + 31, cy: top + 182 + 82, r: 3, fill: "#8CC63F" }, layer);
 }
 
 function renderVoice(v) {
@@ -396,7 +438,7 @@ function renderVoice(v) {
   const groupLayer = el("svg:g", {}, svg);
   v.groups.forEach((g) => {
     el("svg:rect", { x: g.x, y: g.y, width: g.w, height: g.h, fill: "#8CC63F" }, groupLayer);
-    if (g.drip) el("svg:path", { d: dripPath(1258, g.y + g.h - 2, 158, 200), fill: "#8CC63F" }, groupLayer);
+    if (g.drip) drawDrips(groupLayer);
     const lab = el("div", { class: "group-label", text: g.label }, diagram);
     lab.style.left = g.lx + "px"; lab.style.top = g.ly + "px";
   });
