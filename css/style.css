@@ -63,7 +63,7 @@ button, select, input { font-family: var(--font); }
 .tab:hover:not([aria-selected=true]) { color: var(--green); }
 
 /* ---------- diagram canvas ---------- */
-.stage { padding: 10px 20px 24px; }
+.stage { padding: 8px 20px 8px; }
 .diagram { position: relative; width: 1440px; height: 860px; transform-origin: 0 0; }
 .diagram-wrap { position: relative; overflow: hidden; }
 .wires { position: absolute; inset: 0; pointer-events: none; }

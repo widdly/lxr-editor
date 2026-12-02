@@ -348,9 +348,14 @@ function renderVoice(v) {
 }
 
 function fit() {
-  const avail = wrapEl.clientWidth;
-  const s = Math.min(1, avail / CANVAS.w);
+  // Fit the diagram to the window: both the width and the height left below
+  // the top bar and tabs, so the whole page shows without browser zoom.
+  const availW = wrapEl.clientWidth;
+  const top = wrapEl.getBoundingClientRect().top + window.scrollY;
+  const availH = window.innerHeight - top - 16;
+  const s = Math.max(0.3, Math.min(1, availW / CANVAS.w, availH / CANVAS.h));
   diagram.style.transform = `scale(${s})`;
+  diagram.style.marginLeft = Math.max(0, (availW - CANVAS.w * s) / 2) + "px";
   wrapEl.style.height = CANVAS.h * s + "px";
 }
 
