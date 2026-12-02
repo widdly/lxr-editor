@@ -491,7 +491,8 @@ function renderVoice(v) {
 
   const svg = el("svg:svg", { class: "wires", viewBox: `0 0 ${CANVAS.w} ${CANVAS.h}`, width: CANVAS.w, height: CANVAS.h }, diagram);
   const defs = el("svg:defs", {}, svg);
-  const mk = el("svg:marker", { id: "arrow", viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "5", markerHeight: "5", orient: "auto-start-reverse" }, defs);
+  // 14 px head at the 4 px stroke (see layout.js on heads and green edges)
+  const mk = el("svg:marker", { id: "arrow", viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "3.5", markerHeight: "3.5", orient: "auto-start-reverse" }, defs);
   el("svg:path", { d: "M0 0 L10 5 L0 10 Z", fill: "#F1F1F2" }, mk);
 
   // groups (behind blocks)
@@ -516,9 +517,13 @@ function renderVoice(v) {
 
   // blocks
   v.blocks.forEach((b) => {
-    const blk = el("section", { class: "block" + (b.inGroup ? " in-group" : "") + (b.any ? " any" : ""), "aria-label": b.lfo ? `LFO ${b.lfo}` : b.title }, diagram);
+    const label = b.lfo ? `LFO ${b.lfo}` : [].concat(b.title).join(" ");
+    const blk = el("section", { class: "block" + (b.inGroup ? " in-group" : "") + (b.any ? " any" : ""), "aria-label": label }, diagram);
     Object.assign(blk.style, { left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
-    const h = el("h2", { text: b.lfo ? `LFO ${b.lfo}` : b.title }, blk);
+    const h = el("h2", {}, blk);
+    if (b.lfo) h.textContent = `LFO ${b.lfo}`;
+    else if (Array.isArray(b.title)) b.title.forEach((line, i) => { if (i) h.append(el("br")); h.append(line); });
+    else h.textContent = b.title;
     if (b.lfo) {
       const led = el("span", { class: "led", "data-lfo": b.lfo, title: `LFO ${b.lfo} (pulses at its rate; ${ASSUMED_BPM} BPM assumed when synced)` }, h);
       led.style.background = LFO_COLORS[b.lfo];
