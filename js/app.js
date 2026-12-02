@@ -16,7 +16,7 @@ const WAVEFORM_MENU = "2";
 // ---------- persistent state (per-browser convenience only) ----------
 // values: the editor's parameters, in the LXR's stored domain (the bytes of a
 // .SND kit file). kit: all END_OF_KIT_PARAMETERS bytes of the current kit, so
-// the ones the editor has no control for (per-voice morph, kit version...)
+// the ones the editor has no control for (envelope position, kit version...)
 // survive a load -> save. Starts as the LXR's first preset kit (P000.SND).
 const state = {
   values: {},                 // "PAR_X" -> value, absent = unknown

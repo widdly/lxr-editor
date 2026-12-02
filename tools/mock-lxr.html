@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>LXR Editor (simulated LXR)</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <!-- Development page: the editor with WebMIDI replaced by a simulated LXR
+       (Catalyst midi-kit-dump firmware). window.mock.kit holds the "LXR" kit
+       bytes; window.mock.rx every message the editor sent;
+       window.mock.tx(id, value) sends a raw value from the "LXR". -->
+  <script type="module">
+    import { LXR } from "../js/params.js";
+    const ranges = LXR.modTargets.voiceRanges;
+    const byCc = { 1: 244 }, byNrpn = {};          // CC1 = global morph
+    for (const p of Object.values(LXR.params)) {
+      if (p.cc != null) byCc[p.cc] = p.id; else if (p.nrpn != null) byNrpn[p.nrpn] = p.id;
+    }
+    const kit = LXR.kit.defaultKit.values.slice();
+    const inp = { id: "in1", name: "Simulated LXR", state: "connected", onmidimessage: null };
+    const mock = window.mock = { kit, rx: [], morph: 0 };
+    const voiceOf = (id) => {
+      if (id >= 149 && id <= 154) return id - 148;                       // velocity dst
+      if (id >= 167 && id <= 172) { const v = kit[161 + id - 167]; return v >= 1 && v <= 6 ? v : id - 166; }
+      return 0;
+    };
+    const fromMidi = (id, v) => {
+      const vo = voiceOf(id); if (!vo || !v) return v;
+      const [s, e] = ranges[vo - 1]; return s + v - 1 <= e ? s + v - 1 : 0;
+    };
+    const toMidi = (id, v) => {
+      const vo = voiceOf(id); if (!vo) return v;
+      const [s, e] = ranges[vo - 1]; return v >= s && v <= e ? v - s + 1 : 0;
+    };
+    const reply = (d) => setTimeout(() => inp.onmidimessage && inp.onmidimessage({ data: new Uint8Array(d) }), 20);
+    let nrpn = null;
+    const out = { id: "out1", name: "Simulated LXR", state: "connected", send(data) {
+      mock.rx.push([...data]);
+      if (data[0] === 0xf0) {
+        if (data.length === 7 && data[5] === 1) {
+          const d = [0xf0, 0x7d, 0x4c, 0x58, 0x52, 0x02, 1, kit.length >> 7, kit.length & 127];
+          for (const v of kit) d.push(v >> 7, v & 127);
+          let sum = 0; for (let i = 6; i < d.length; i++) sum += d[i];
+          reply([...d, sum & 127, 0xf7]);
+        }
+        return;
+      }
+      const [st, d1, d2] = data;
+      if ((st & 0xf0) !== 0xb0) return;
+      if (d1 === 99) return;
+      if (d1 === 98) { nrpn = d2; return; }
+      const id = d1 === 6 ? byNrpn[nrpn] : byCc[d1];
+      if (id === 244) mock.morph = d2 === 127 ? 255 : d2 * 2;
+      else if (id != null) kit[id] = fromMidi(id, d2);
+    } };
+    mock.tx = (id, v) => {
+      const send = (d) => inp.onmidimessage && inp.onmidimessage({ data: new Uint8Array(d) });
+      if (id === 244) { send([0xb0, 1, v >> 1]); return; }
+      const p = Object.values(LXR.params).find((q) => q.id === id);
+      v = toMidi(id, v);
+      if (p.cc != null) send([0xb0, p.cc, v]);
+      else { send([0xb0, 99, 0]); send([0xb0, 98, p.nrpn]); send([0xb0, 6, v]); }
+    };
+    navigator.requestMIDIAccess = async (o) => ({ sysex: !!o.sysex, inputs: new Map([["in1", inp]]),
+      outputs: new Map([["out1", out]]), onstatechange: null });
+
+    // the editor's own page body, then the editor
+    const html = await (await fetch("../index.html")).text();
+    document.body.insertAdjacentHTML("beforeend", html.slice(html.indexOf("<body>") + 6, html.indexOf("<script")));
+    await import("../js/app.js");
+  </script>
+</body>
+</html>

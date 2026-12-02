@@ -15,8 +15,8 @@ Each voice page is laid out like its signal-flow diagram, with knobs in the bloc
 ## Use
 
 - **Drag** a knob up/down, **Shift**-drag for fine steps, **wheel**, or **arrow keys** when focused.
-- Lists (`wav`, `typ`, `snc`…) open on click; drag or wheel also steps them.
-- **Samples**: number of imported samples on the LXR, so `wav` lists them as `s0`, `s1`…
+- Lists (Waveform, Type, Clock sync…) open on click; drag or wheel also steps them.
+- **Samples**: number of imported samples on the LXR, so Waveform lists them as Sample 0, Sample 1…
 - **Sample rate** and **Morph** (top bar) are the LXR's global sample rate (Global CC115, saved in
   the kit) and global morph (CC1 on the Global channel; not part of the kit).
 - The editor starts with the LXR's first preset kit (`P000.SND`).
@@ -24,17 +24,17 @@ Each voice page is laid out like its signal-flow diagram, with knobs in the bloc
   needs the `midi-kit-dump` firmware, Session 043, and SysEx allowed for the page).
 - **Send all** sends every value the editor has.
 - **Save**/**Load** use the LXR's own kit files (`.SND`: 8-byte name, then the kit's parameter
-  bytes). Parameters the editor has no control for (per-voice morph, kit version) are kept from
+  bytes). Kit bytes the editor has no control for (envelope position 1–6, kit version) are kept from
   the last Load or Get all and written back on Save. Loading applies the same corrections as the
   LXR. To load a saved kit on the LXR, name it `Pnnn.SND` on the SD card.
 - **Load voice** / **Save voice** (each voice page): Load voice takes only that voice's parameters
   from a kit file, like the LXR's voice load. Save voice saves the whole current kit, named after
   the voice, so it can be loaded as a kit or a voice.
-- LFO `dst` and velocity `dst` list the targets of one voice, named as on the LXR. Changing
-  LFO `voi` moves `dst` to the same kind of target on the new voice, as the LXR menu does.
-  Velocity `dst` is not offered as a target. Over MIDI, `dst` is sent as the n-th target of its
-  voice (0 = off), which needs the `midi-kit-dump` firmware (Session 043).
-- Greyed out: `len` (no MIDI address). Set it on the LXR.
+- **Any voice any parameter** (LFO) and **Any parameter** (VEL): Target lists the targets of
+  one voice (the LFO's Target voice, or the velocity's own voice). Changing Target voice moves
+  Target to the same kind of target on the new voice, as the LXR menu does. A velocity Target is
+  not offered as a target. Over MIDI, Target is sent as the n-th target of its voice (0 = off),
+  which needs the `midi-kit-dump` firmware (Session 043).
 
 Sending is paced (one parameter every 3 ms, latest value wins), so knob sweeps and Send all
 don't flood the LXR's front panel.
@@ -48,6 +48,12 @@ python -m http.server 8000
 ```
 
 then open <http://localhost:8000/>.
+
+## Testing without an LXR
+
+`tools/mock-lxr.html` (served like the editor, e.g. <http://localhost:8000/tools/mock-lxr.html>)
+runs the editor against a simulated LXR: it answers Get all, stores what the editor sends, and
+`window.mock.tx(id, value)` in the browser console sends a value from the "LXR".
 
 ## Parameter data
 
