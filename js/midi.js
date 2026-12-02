@@ -39,7 +39,7 @@ export class LxrMidi {
     try {
       this.access = await navigator.requestMIDIAccess({ sysex: false });
     } catch (e) {
-      this.onStatus("err", "MIDI permission denied");
+      this.onStatus("err", "MIDI blocked: allow it in site settings, then reload");
       return false;
     }
     this.access.onstatechange = () => this.onStatus("ports");

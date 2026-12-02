@@ -456,6 +456,5 @@ smpIn.value = state.settings.samples;
 selectVoice(state.settings.voice);
 window.addEventListener("resize", fit);
 new ResizeObserver(fit).observe(wrapEl);
-document.getElementById("connect").addEventListener("click", async () => { if (await midi.init()) fillPorts(); });
 if (midi.supported) midi.init().then((ok) => ok && fillPorts());
 else midi.onStatus("err", "WebMIDI not available — use Chrome or Edge");
