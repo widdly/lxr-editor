@@ -1,5 +1,5 @@
 import { LXR } from "./params.js";
-import { VOICES, CANVAS, MIX_DRIPS } from "./layout.js";
+import { VOICES, CANVAS } from "./layout.js";
 import { LxrMidi } from "./midi.js";
 
 const PARAMS = LXR.params;
@@ -173,6 +173,59 @@ function setValue(key, v, { fromDevice = false } = {}) {
     const cur = state.values[tKey];
     if (cur != null && voiceOfTarget(cur) !== v) setValue(tKey, targetForVoice(v, gapIndex(cur)));
   }
+  if (MOD_KEYS.test(key) && prev !== v) refreshMods();
+}
+
+// ---------- LFO LEDs and modulation markers ----------
+// One colour per voice LFO (never green: green marks velocity).
+const LFO_COLORS = { 1: "#FF6B35", 2: "#3FA9F5", 3: "#FFD23F", 4: "#B66DFF", 5: "#FF4FA3", 6: "#35E0E0" };
+const VEL_COLOR = "#8CC63F";
+const MOD_KEYS = /^PAR_(TARGET_LFO|VOICE_LFO|VEL_DEST_|FREQ_LFO|SYNC_LFO)/;
+// SYNC_LFO -> cycles per bar (Catalyst lfo_calcPhaseInc()); 0 = free running.
+const SYNC_PER_BAR = [0, 0.25, 0.5, 1, 2, 3, 4, 6, 8, 12, 16, 32];
+const ASSUMED_BPM = 120;      // the editor doesn't know the LXR's tempo
+
+/** Approximate LFO rate in Hz, or null if the editor doesn't know it yet. */
+function lfoHz(n) {
+  const sync = state.values["PAR_SYNC_LFO" + n] ?? 0;
+  if (sync > 0 && SYNC_PER_BAR[sync]) return (ASSUMED_BPM / 60 / 4) * SYNC_PER_BAR[sync];
+  const f = state.values["PAR_FREQ_LFO" + n];
+  if (f == null) return null;
+  return Math.pow((f + 1) / 128, 3) * 200;   // lfo_setFreq(): ((v+1)/128)^3 * 200 Hz
+}
+
+/** Make an element pulse in time with LFO n (capped so fast LFOs stay visible). */
+function pulse(elm, n) {
+  const hz = lfoHz(n);
+  if (!hz) { elm.style.animation = "none"; elm.style.opacity = "0.6"; return; }
+  const period = Math.max(0.08, 1 / hz);
+  elm.style.opacity = "";
+  elm.style.animation = `lfo-pulse ${period.toFixed(3)}s ease-in-out infinite`;
+}
+
+/** Re-draw the LFO LED and the coloured dots next to every modulated control. */
+function refreshMods() {
+  diagram.querySelectorAll(".led").forEach((led) => pulse(led, Number(led.dataset.lfo)));
+  diagram.querySelectorAll(".mod-dot").forEach((d) => d.remove());
+  const add = (param, color, n, title) => {
+    diagram.querySelectorAll(`.ctl[data-key="${param}"] .label`).forEach((lab) => {
+      const dot = el("span", { class: "mod-dot", title }, lab);
+      dot.style.background = color;
+      if (n) pulse(dot, n);
+    });
+  };
+  for (let n = 1; n <= 6; n++) {
+    const dst = state.values["PAR_TARGET_LFO" + n];
+    const t = dst ? MT.list[dst] : null;
+    if (t && t.param !== "PAR_NONE") add(t.param, LFO_COLORS[n], n, `LFO ${n}`);
+    const vd = state.values["PAR_VEL_DEST_" + n];
+    const vt = vd ? MT.list[vd] : null;
+    if (vt && vt.param !== "PAR_NONE") add(vt.param, VEL_COLOR, 0, `Velocity (voice ${n})`);
+  }
+  // restart all animations together so dots stay in step with their LED
+  diagram.querySelectorAll(".led, .mod-dot").forEach((e) => {
+    const a = e.style.animation; e.style.animation = "none"; void e.offsetWidth; e.style.animation = a;
+  });
 }
 
 /** Move a value by delta steps; lists with options step through their entries. */
@@ -247,7 +300,7 @@ function attachDrag(target, key, m, stepPx) {
 function makeControl(name, parent) {
   const key = "PAR_" + name;
   const m = meta(key);
-  const wrap = el("div", { class: "ctl" }, parent);
+  const wrap = el("div", { class: "ctl", "data-key": "PAR_" + name }, parent);
   if (!m) { wrap.classList.add("disabled"); el("div", { class: "value", text: "?" }, wrap); el("div", { class: "label", text: name }, wrap); return; }
   const valueEl = el("div", { class: "value" }, wrap);
   let widget;
@@ -370,51 +423,6 @@ function route(a, b, fromSide, toSide) {
   return [a, [x0, y1], b];
 }
 
-// One paint drip hanging from y0: a flared neck, a slightly narrowing run and
-// a round bead at the end, after the drips in the LXR diagrams.
-function dripPath(cx, y0, w, len) {
-  const r = w / 2, f = Math.max(4, w * 0.55), bead = w * 0.62, yb = y0 + len;
-  const n = (v) => v.toFixed(1);
-  return `M${n(cx - r - f)} ${n(y0)} C${n(cx - r)} ${n(y0)} ${n(cx - r)} ${n(y0 + f * 0.8)} ${n(cx - r)} ${n(y0 + f * 1.6)}` +
-    ` L${n(cx - r * 0.82)} ${n(yb - bead)}` +
-    ` C${n(cx - bead * 1.3)} ${n(yb - bead * 0.1)} ${n(cx - bead)} ${n(yb + bead)} ${n(cx)} ${n(yb + bead)}` +
-    ` C${n(cx + bead)} ${n(yb + bead)} ${n(cx + bead * 1.3)} ${n(yb - bead * 0.1)} ${n(cx + r * 0.82)} ${n(yb - bead)}` +
-    ` L${n(cx + r)} ${n(y0 + f * 1.6)} C${n(cx + r)} ${n(y0 + f * 0.8)} ${n(cx + r)} ${n(y0)} ${n(cx + r + f)} ${n(y0)} Z`;
-}
-
-// The MIX paint, after the diagrams: a column runs down from the group's
-// lower right, its bottom edge scalloped by dark arches, with drips of very
-// different weights hanging off it, two runs down its left side and a loose
-// drop. Flat colour, like the artwork.
-function drawDrips(layer) {
-  const { x, right, top, base } = MIX_DRIPS;
-  const G = "#8CC63F", BG = "#231F20";
-  const w = right - x;
-  const g = (d) => el("svg:path", { d, fill: G }, layer);
-
-  // column, plus the rounded inner corner where it leaves the group
-  el("svg:rect", { x, y: top - 1, width: w, height: base - top + 1, fill: G }, layer);
-  const r = 18;
-  g(`M${x - r} ${top - 1} H${x} V${top + r} A${r} ${r} 0 0 0 ${x - r} ${top - 1} Z`);
-
-  // runs down the column's left side
-  g(dripPath(x + 3, top + 18, 9, 64));
-  g(dripPath(x + 2, top + 104, 6, 30));
-
-  // dark arches cut up into the bottom edge between the drips: [centre, half width, height]
-  [[19, 10, 13], [54, 9, 16], [79, 7, 10], [104, 10, 15], [139, 13, 18], [168, 6, 11]].forEach(([cx, rx, ry]) =>
-    el("svg:ellipse", { cx: x + cx, cy: base + 2, rx, ry, fill: BG }, layer));
-
-  // drips: [x offset, width, length below the edge]
-  const drips = [
-    [6, 7, 40], [31, 5, 62], [42, 9, 22], [66, 4, 58], [92, 12, 18],
-    [118, 10, 30], [128, 5, 60], [156, 17, 84], [176, 5, 62],
-  ];
-  for (const [dx, dw, len] of drips) g(dripPath(x + dx, base - 14, dw, len + 14));
-  el("svg:circle", { cx: x + 80, cy: base + 26, r: 4, fill: G }, layer);
-  el("svg:ellipse", { cx: x + 157, cy: base + 106, rx: 6, ry: 8, fill: G }, layer);
-}
-
 function renderVoice(v) {
   controls.clear();
   diagram.replaceChildren();
@@ -434,7 +442,6 @@ function renderVoice(v) {
   const groupLayer = el("svg:g", {}, svg);
   v.groups.forEach((g) => {
     el("svg:rect", { x: g.x, y: g.y, width: g.w, height: g.h, fill: "#8CC63F" }, groupLayer);
-    if (g.drip) drawDrips(groupLayer);
     const lab = el("div", { class: "group-label", text: g.label }, diagram);
     lab.style.left = g.lx + "px"; lab.style.top = g.ly + "px";
   });
@@ -453,10 +460,13 @@ function renderVoice(v) {
 
   // blocks
   v.blocks.forEach((b) => {
-    const blk = el("section", { class: "block" + (b.inGroup ? " in-group" : "") + (b.static ? " static" : ""), "aria-label": b.title }, diagram);
+    const blk = el("section", { class: "block" + (b.inGroup ? " in-group" : "") + (b.any ? " any" : ""), "aria-label": b.lfo ? `LFO ${b.lfo}` : b.title }, diagram);
     Object.assign(blk.style, { left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
-    if (b.static) { blk.textContent = b.title; return; }
-    el("h2", { text: b.title }, blk);
+    const h = el("h2", { text: b.title }, blk);
+    if (b.lfo) {
+      const led = el("span", { class: "led", "data-lfo": b.lfo, title: `LFO ${b.lfo} (pulses at its rate; ${ASSUMED_BPM} BPM assumed when synced)` }, h);
+      led.style.background = LFO_COLORS[b.lfo];
+    }
     const ctl = el("div", { class: "controls" }, blk);
     b.params.forEach((name) => makeControl(name, ctl));
   });
@@ -476,6 +486,7 @@ function renderVoice(v) {
   const hint = el("div", { class: "hint" }, diagram);
   hint.style.left = L.x + "px"; hint.style.top = L.y + 78 + "px";
   hint.innerHTML = "<b>Drag</b> up/down · <b>Shift</b> fine · <b>Wheel</b> · <b>Arrows</b>";
+  refreshMods();
 }
 
 function fit() {

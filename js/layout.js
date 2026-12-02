@@ -6,12 +6,13 @@
 // Grid: every left-to-right arrow spans GAP, every vertical arrow spans VGAP,
 // and blocks sit in fixed rows and columns, like the diagrams.
 
-const GAP = 48;          // horizontal gap between chained blocks (arrow length)
+const GAP = 40;          // horizontal gap between chained blocks (arrow length)
 const VGAP = 80;         // vertical gap between stacked blocks (arrow length)
 const H1 = 120;          // block height, one row of controls
 const H2 = 206;          // block height, two rows
 const PAD = 20;          // green group padding around its blocks
 const W = (n) => n * 64 + 20;   // block width for n controls
+const W_ANY = 96;        // velocity ANY PARAMETER box (one control, two-line title)
 
 // rows
 const ROW = 452;                         // main signal row
@@ -19,22 +20,43 @@ const ROW_UP = ROW - VGAP - H1;          // 252: blocks feeding down into the ma
 const ROW_UP2 = ROW_UP - VGAP - H1;      // 52
 const ROW_DOWN = ROW + H1 + VGAP;        // 652
 
-// columns (main row, left to right)
-const X_MOD = 72;                                  // VEL / PEG / MOD column
-const X_OSC = X_MOD + W(3) + PAD + GAP;            // 352: one GAP right of the MOD group
-const X_FIL = X_OSC + W(3) + GAP;                  // 612
-const X_AMP = X_FIL + W(4) + GAP;                  // 936
-const X_DRV = X_AMP + W(3) + GAP;                  // 1196
+// MOD group: VEL -> its ANY PARAMETER box side by side, PEG below VEL
+const X_MOD = 40;
+const X_VELANY = X_MOD + W(2) + GAP;
+const MOD_RIGHT = X_VELANY + W_ANY + PAD;
+
+// main row, left to right
+const X_OSC = MOD_RIGHT + GAP;                     // 384
+const X_FIL = X_OSC + W(3) + GAP;                  // 636
+const X_AMP = X_FIL + W(4) + GAP;                  // 952
+const X_DRV = X_AMP + W(3) + GAP;                  // 1204
 const X_SP = X_DRV + W(1) + GAP;                   // 1328
 const MIX_GROUP = { x: X_AMP - PAD, y: ROW - PAD, w: X_SP + W(1) + PAD - (X_AMP - PAD), h: H1 + 2 * PAD };
 
-const ANY_H = 54;
-const ANY = { id: "any", title: "ANY PARAMETER", x: X_MOD + W(3) / 2 - 94, y: ROW - VGAP - ANY_H, w: 188, h: ANY_H, static: true };
+// LFO and its ANY PARAMETER box (voi, dst) just below it, above the MOD group
+const LFO_ANY_Y = ROW - PAD - 40 - H1;             // 272
+const LFO_Y = LFO_ANY_Y - 36 - H2;                 // 30
 
 function lfo(n) {
-  return { id: "lfo", title: "LFO", x: X_MOD + W(3) / 2 - W(4) / 2, y: ANY.y - VGAP - H2, w: W(4), h: H2,
-    params: [`FREQ_LFO${n}`, `SYNC_LFO${n}`, `AMOUNT_LFO${n}`, `WAVE_LFO${n}`,
-             `RETRIGGER_LFO${n}`, `OFFSET_LFO${n}`, `VOICE_LFO${n}`, `TARGET_LFO${n}`] };
+  return [
+    { id: "lfo", title: "LFO", lfo: n, x: X_MOD, y: LFO_Y, w: W(3), h: H2,
+      params: [`FREQ_LFO${n}`, `SYNC_LFO${n}`, `AMOUNT_LFO${n}`, `WAVE_LFO${n}`, `RETRIGGER_LFO${n}`, `OFFSET_LFO${n}`] },
+    { id: "lfoany", title: "ANY PARAMETER", any: true, x: X_MOD + W(3) / 2 - W(2) / 2, y: LFO_ANY_Y, w: W(2), h: H1,
+      params: [`VOICE_LFO${n}`, `TARGET_LFO${n}`] },
+  ];
+}
+
+function modGroup(n, withPeg) {
+  const bottom = withPeg ? ROW_DOWN + H1 + PAD : ROW + H1 + PAD;
+  return {
+    group: { x: X_MOD - PAD, y: ROW - PAD, w: MOD_RIGHT - (X_MOD - PAD), h: bottom - (ROW - PAD), label: "MOD", lx: X_MOD - PAD, ly: bottom + 6 },
+    blocks: [
+      { id: "vel", title: "VEL", x: X_MOD, y: ROW, w: W(2), h: H1, inGroup: true, params: [`VELO_MOD_AMT_${n}`, `VOLUME_MOD_ON_OFF${n}`] },
+      { id: "velany", title: "ANY PARAMETER", any: true, x: X_VELANY, y: ROW, w: W_ANY, h: H1, inGroup: true, params: [`VEL_DEST_${n}`] },
+      ...(withPeg ? [{ id: "peg", title: "PEG", x: X_MOD, y: ROW_DOWN, w: W(3), h: H1, inGroup: true, params: [`MOD_EG${n}`, `PITCH_SLOPE${n}`, `MODAMNT${n}`] }] : []),
+    ],
+    wires: [{ from: "vel:r", to: "velany:l", mod: true }],
+  };
 }
 
 function mixBlocks(n, dist) {
@@ -44,8 +66,9 @@ function mixBlocks(n, dist) {
     { id: "sp", title: "SP", x: X_SP, y: ROW, w: W(1), h: H1, inGroup: true, params: [`VOICE_DECIMATION${n}`] },
   ];
 }
-const mixGroup = { ...MIX_GROUP, label: "MIX", lx: X_DRV, ly: MIX_GROUP.y - 34, drip: true };
-const mixWires = [
+const mixGroup = { ...MIX_GROUP, label: "MIX", lx: X_DRV, ly: MIX_GROUP.y - 34 };
+const commonWires = [
+  { from: "lfo:b", to: "lfoany:t", mod: true },
   { from: "amp:r", to: "drv:l" },
   { from: "drv:r", to: "sp:l" },
 ];
@@ -54,28 +77,21 @@ const clickParams = (n) => [`TRANS${n}_WAVE`, `TRANS${n}_VOL`, `TRANS${n}_FREQ`]
 // Drum and snare: CLICK feeds AMP from below, centred like the diagrams.
 const clickUnderAmp = (n) => ({ id: "click", title: "CLICK", x: X_AMP, y: ROW_DOWN, w: W(3), h: H1, params: clickParams(n) });
 
-function velPeg(n) {
-  return [
-    { id: "vel", title: "VEL", x: X_MOD, y: ROW, w: W(3), h: H1, inGroup: true, params: [`VEL_DEST_${n}`, `VELO_MOD_AMT_${n}`, `VOLUME_MOD_ON_OFF${n}`] },
-    { id: "peg", title: "PEG", x: X_MOD, y: ROW_DOWN, w: W(3), h: H1, inGroup: true, params: [`MOD_EG${n}`, `PITCH_SLOPE${n}`, `MODAMNT${n}`] },
-  ];
-}
-const modGroup = { x: X_MOD - PAD, y: ROW - PAD, w: W(3) + 2 * PAD, h: ROW_DOWN + H1 + PAD - (ROW - PAD), label: "MOD", lx: X_MOD - PAD, ly: ROW_DOWN + H1 + PAD + 6 };
-
 function drumVoice(n) {
   const fmX = X_OSC + W(3) / 2 - W(2) / 2;   // FM column centred over OSC
+  const mod = modGroup(n, true);
   return {
-    title: "DRUM", sub: `VOICE ${n}`, legend: { x: 520, y: 690 },
+    title: "DRUM", sub: `VOICE ${n}`, legend: { x: 560, y: 690 },
     groups: [
       { x: fmX - PAD, y: ROW_UP2 - PAD, w: W(2) + 2 * PAD, h: ROW_UP + H1 + PAD - (ROW_UP2 - PAD), label: "FM", lx: fmX - PAD, ly: ROW_UP2 - PAD - 34 },
-      modGroup,
+      mod.group,
       mixGroup,
     ],
     blocks: [
-      lfo(n), ANY,
+      ...lfo(n),
       { id: "fmosc", title: "OSC", x: fmX, y: ROW_UP2, w: W(2), h: H1, inGroup: true, params: [`FM_FREQ${n}`, `MOD_WAVE_DRUM${n}`] },
       { id: "fmamp", title: "AMP", x: fmX, y: ROW_UP, w: W(2), h: H1, inGroup: true, params: [`FMAMNT${n}`, `MIX_MOD_${n}`] },
-      ...velPeg(n),
+      ...mod.blocks,
       { id: "osc", title: "OSC", x: X_OSC, y: ROW, w: W(3), h: H1, params: [`COARSE${n}`, `FINE${n}`, `OSC_WAVE_DRUM${n}`] },
       { id: "filter", title: "FILTER", x: X_FIL, y: ROW, w: W(4), h: H1, params: [`FILTER_FREQ_${n}`, `RESO_${n}`, `FILTER_TYPE_${n}`, `FILTER_DRIVE_${n}`] },
       { id: "aeg", title: "AEG", x: X_AMP, y: ROW_UP, w: W(3), h: H1, params: [`VELOA${n}`, `VELOD${n}`, `VOL_SLOPE${n}`] },
@@ -83,8 +99,8 @@ function drumVoice(n) {
       ...mixBlocks(n, `DRIVE${n}`),
     ],
     wires: [
-      { from: "lfo:b", to: "any:t", mod: true },
-      { from: "vel:t", to: "any:b", mod: true },
+      ...commonWires,
+      ...mod.wires,
       { from: "fmosc:b", to: "fmamp:t" },
       { from: "fmamp:b", to: "osc:t", mod: true },
       { from: "fmamp:r", to: "filter:t" },
@@ -93,7 +109,6 @@ function drumVoice(n) {
       { from: "filter:r", to: "amp:l" },
       { from: "aeg:b", to: "amp:t", mod: true },
       { from: "click:t", to: "amp:b" },
-      ...mixWires,
     ],
   };
 }
@@ -102,33 +117,33 @@ function snareVoice() {
   const n = 4;
   const noiseX = X_FIL - GAP - W(2);          // NOISE -> FILTER spans one GAP
   const aegShift = W(4) / 2 - W(3) / 2;        // AEG W(4) starts at AMP's left edge
+  const mod = modGroup(n, true);
   return {
-    title: "SNARE", sub: "VOICE 4", legend: { x: 520, y: 690 },
+    title: "SNARE", sub: "VOICE 4", legend: { x: 560, y: 690 },
     groups: [
       { x: X_OSC - PAD, y: ROW_UP - PAD, w: W(3) + 2 * PAD, h: ROW + H1 + PAD - (ROW_UP - PAD), label: "OSC", lx: X_OSC - PAD, ly: ROW_UP - PAD - 34 },
-      modGroup,
+      mod.group,
       mixGroup,
     ],
     blocks: [
-      lfo(n), ANY,
+      ...lfo(n),
       { id: "noise", title: "NOISE", x: noiseX, y: ROW_UP, w: W(2), h: H1, inGroup: true, params: ["NOISE_FREQ1", "MIX1"] },
       { id: "osc", title: "OSC", x: X_OSC, y: ROW, w: W(3), h: H1, inGroup: true, params: [`COARSE${n}`, `FINE${n}`, "OSC_WAVE_SNARE"] },
-      ...velPeg(n),
+      ...mod.blocks,
       { id: "filter", title: "FILTER", x: X_FIL, y: ROW_UP, w: W(4), h: H1, params: [`FILTER_FREQ_${n}`, `RESO_${n}`, `FILTER_TYPE_${n}`, `FILTER_DRIVE_${n}`] },
       { id: "aeg", title: "AEG", x: X_AMP, y: ROW_UP, w: W(4), h: H1, params: [`VELOA${n}`, `VELOD${n}`, `REPEAT${n}`, `VOL_SLOPE${n}`] },
       clickUnderAmp(n),
       ...mixBlocks(n, "SNARE_DISTORTION"),
     ],
     wires: [
-      { from: "lfo:b", to: "any:t", mod: true },
-      { from: "vel:t", to: "any:b", mod: true },
+      ...commonWires,
+      ...mod.wires,
       { from: "noise:r", to: "filter:l" },
       { from: "filter:b", to: "amp:l" },
       { from: "osc:r", to: "amp:l" },
       { from: "peg:r", to: "osc:b", mod: true },
       { from: "aeg:b", to: `amp:t+${aegShift}`, mod: true },
       { from: "click:t", to: "amp:b" },
-      ...mixWires,
     ],
   };
 }
@@ -144,15 +159,17 @@ function metalVoice(kind) {
     : ["VELOA6", "VELOD6_CLOSED", "VELOD6_OPEN", "VOL_SLOPE6"];
   const aegShift = W(4) / 2 - W(3) / 2;
   const osc2X = X_OSC + W(3) + GAP;
+  const mod = modGroup(n, false);
   return {
-    title: cym ? "CLAP/CYM" : "HIHAT", sub: cym ? "VOICE 5" : "VOICE 6-7", legend: { x: 340, y: 690 },
+    title: cym ? "CLAP/CYM" : "HIHAT", sub: cym ? "VOICE 5" : "VOICE 6-7", legend: { x: 40, y: 690 },
     groups: [
       { x: X_OSC - PAD, y: ROW_UP - PAD, w: osc2X + W(3) + PAD - (X_OSC - PAD), h: H1 + 2 * PAD, label: "FM", lx: X_OSC - PAD, ly: ROW_UP - PAD - 34 },
+      mod.group,
       mixGroup,
     ],
     blocks: [
-      lfo(n), ANY,
-      { id: "mod", title: "MOD", x: X_MOD, y: ROW, w: W(3), h: H1, params: [`VEL_DEST_${n}`, `VELO_MOD_AMT_${n}`, `VOLUME_MOD_ON_OFF${n}`] },
+      ...lfo(n),
+      ...mod.blocks,
       { id: "osc1", title: "OSC1", x: X_OSC, y: ROW_UP, w: W(3), h: H1, inGroup: true, params: fm[0] },
       { id: "osc2", title: "OSC2", x: osc2X, y: ROW_UP, w: W(3), h: H1, inGroup: true, params: fm[1] },
       { id: "osc", title: "OSC", x: X_OSC, y: ROW, w: W(3), h: H1, params: [`COARSE${n}`, `FINE${n}`, cym ? "WAVE1_CYM" : "WAVE1_HH"] },
@@ -162,15 +179,14 @@ function metalVoice(kind) {
       ...mixBlocks(n, cym ? "CYMBAL_DISTORTION" : "HAT_DISTORTION"),
     ],
     wires: [
-      { from: "lfo:b", to: "any:t", mod: true },
-      { from: "mod:t", to: "any:b", mod: true },
+      ...commonWires,
+      ...mod.wires,
       { from: "osc1:b", to: "osc:t", mod: true },
       { from: "osc2:b", to: "osc:t", mod: true },
       { from: "osc:r", to: "filter:l" },
       { from: "click:t", to: "filter:b" },
       { from: "filter:r", to: "amp:l" },
       { from: "aeg:b", to: `amp:t+${aegShift}`, mod: true },
-      ...mixWires,
     ],
   };
 }
@@ -185,6 +201,3 @@ export const VOICES = [
 ];
 
 export const CANVAS = { w: 1440, h: 860 };
-// The MIX paint column and drips, lower right (under DRV/SP), as in the
-// diagrams: from the group's bottom edge down to `base`, drips below it.
-export const MIX_DRIPS = { x: X_DRV + W(1) - 28, right: MIX_GROUP.x + MIX_GROUP.w, top: MIX_GROUP.y + MIX_GROUP.h, base: 742 };
