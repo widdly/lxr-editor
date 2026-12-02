@@ -1,0 +1,456 @@
+import { LXR } from "./params.js";
+import { VOICES, CANVAS } from "./layout.js";
+import { LxrMidi } from "./midi.js";
+
+const PARAMS = LXR.params;
+const LISTS = LXR.lists;
+const STORE_KEY = "lxr-editor:v1";
+const WAVEFORM_MENU = "2";
+
+// ---------- persistent state (per-browser convenience only) ----------
+const state = {
+  values: {},                 // "PAR_X" -> 0..127, absent = unknown
+  settings: { out: "", inp: "", channel: 1, samples: 0, voice: "d1", interval: 3 },
+};
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (s && s.values) state.values = s.values;
+    if (s && s.settings) Object.assign(state.settings, s.settings);
+  } catch (e) { /* storage unavailable: start fresh */ }
+}
+let saveTimer = null;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  }, 300);
+}
+
+// ---------- value semantics, mirroring the LXR menu display ----------
+function noteName(num) {
+  const names = ["C ", "C#", "D ", "D#", "E ", "F ", "F#", "G ", "G#", "A ", "A#", "B "];
+  return (names[num % 12] + Math.floor(num / 12)).replace(" ", "");
+}
+function listFor(p) {
+  const base = LISTS[String(p.menu)] || [];
+  if (String(p.menu) !== WAVEFORM_MENU) return base;
+  const n = Math.max(0, Math.min(state.settings.samples | 0, 128 - base.length));
+  return base.concat(Array.from({ length: n }, (_, i) => "s" + i));
+}
+function meta(key) {
+  const p = PARAMS[key];
+  if (!p) return null;
+  const m = { key, p, kind: "knob", min: 0, max: 127, fmt: (v) => String(v) };
+  m.disabled = p.excluded || (p.cc == null && p.nrpn == null);
+  m.why = p.excluded ? "Set on the LXR (Catalyst does not exchange this target over MIDI)"
+        : m.disabled ? "Not available over MIDI; set it on the LXR" : "";
+  switch (p.type) {
+    case "DTYPE_PM63": m.fmt = (v) => String(v - 63); break;
+    case "DTYPE_MENU": {
+      const list = listFor(p);
+      m.kind = "list"; m.list = list; m.max = Math.max(0, list.length - 1);
+      m.fmt = (v) => list[v] ?? String(v);
+      break;
+    }
+    case "DTYPE_MIX_FM": m.kind = "toggle"; m.max = 1; m.fmt = (v) => (v === 1 ? LXR.text.mix : LXR.text.fm); break;
+    case "DTYPE_ON_OFF": m.kind = "toggle"; m.max = 1; m.fmt = (v) => (v === 1 ? LXR.text.on : LXR.text.off); break;
+    case "DTYPE_NOTE_NAME": m.kind = "list"; m.list = Array.from({ length: 128 }, (_, i) => noteName(i)); m.fmt = noteName; break;
+    case "DTYPE_1B16": m.min = 1; m.max = 16; break;
+    case "DTYPE_0B15": m.max = 15; break;
+    case "DTYPE_0B16": m.max = 16; break;
+    case "DTYPE_0b1": m.max = 1; m.fmt = (v) => String(v + 1); break;
+    case "DTYPE_TARGET_SELECTION_LFO":
+    case "DTYPE_TARGET_SELECTION_VELO":
+    case "DTYPE_VOICE_LFO":
+      m.fmt = (v) => String(v); break;
+    default: break;
+  }
+  return m;
+}
+
+// ---------- MIDI ----------
+const statusEl = document.getElementById("status");
+const midi = new LxrMidi(PARAMS, {
+  onValue: (key, v) => setValue(key, v, { fromDevice: true }),
+  onStatus: (kind, text) => {
+    if (kind === "ports") { fillPorts(); return; }
+    statusEl.className = "status " + (kind === "ok" ? "ok" : kind === "err" ? "err" : "");
+    statusEl.textContent = text;
+  },
+});
+
+// ---------- controls ----------
+const controls = new Map();   // key -> [update functions]
+
+function setValue(key, v, { fromDevice = false } = {}) {
+  const m = meta(key);
+  if (!m) return;
+  v = Math.max(m.min, Math.min(m.max, Math.round(v)));
+  const prev = state.values[key];
+  state.values[key] = v;
+  (controls.get(key) || []).forEach((fn) => fn());
+  save();
+  if (!fromDevice && prev !== v) midi.send(key, v);
+}
+
+const SVGNS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, parent) {
+  const e = tag.startsWith("svg:") ? document.createElementNS(SVGNS, tag.slice(4)) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "text") e.textContent = v;
+    else if (k === "class") e.setAttribute("class", v);
+    else e.setAttribute(k, v);
+  }
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+const ARC = 270, START = 135; // degrees
+function arcPath(cx, cy, r, a0, a1) {
+  const rad = (a) => (a * Math.PI) / 180;
+  const p0 = [cx + r * Math.cos(rad(a0)), cy + r * Math.sin(rad(a0))];
+  const p1 = [cx + r * Math.cos(rad(a1)), cy + r * Math.sin(rad(a1))];
+  const large = a1 - a0 > 180 ? 1 : 0;
+  return `M${p0[0].toFixed(2)} ${p0[1].toFixed(2)} A${r} ${r} 0 ${large} 1 ${p1[0].toFixed(2)} ${p1[1].toFixed(2)}`;
+}
+
+function attachDrag(target, key, m, stepPx) {
+  let startY = 0, startV = 0, dragging = false;
+  target.addEventListener("pointerdown", (e) => {
+    if (m.disabled || e.button !== 0) return;
+    dragging = true; startY = e.clientY;
+    const cur = state.values[key];
+    startV = cur ?? (m.kind === "knob" ? Math.round((m.min + m.max) / 2) : m.min);
+    target.setPointerCapture(e.pointerId);
+    target.dataset.dragged = "";
+    e.preventDefault();
+  });
+  target.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const fine = e.shiftKey ? 0.2 : 1;
+    const dv = Math.round(((startY - e.clientY) / stepPx) * fine);
+    if (dv !== 0) target.dataset.dragged = "1";
+    setValue(key, startV + dv);
+  });
+  const end = (e) => { if (dragging) { dragging = false; try { target.releasePointerCapture(e.pointerId); } catch (_) {} } };
+  target.addEventListener("pointerup", end);
+  target.addEventListener("pointercancel", end);
+  target.addEventListener("wheel", (e) => {
+    if (m.disabled) return;
+    e.preventDefault();
+    const cur = state.values[key] ?? m.min;
+    setValue(key, cur + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 10 : 1));
+  }, { passive: false });
+  target.addEventListener("keydown", (e) => {
+    if (m.disabled) return;
+    const cur = state.values[key] ?? m.min;
+    const map = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 };
+    if (e.key in map) { setValue(key, cur + map[e.key]); e.preventDefault(); }
+    else if (e.key === "Home") { setValue(key, m.min); e.preventDefault(); }
+    else if (e.key === "End") { setValue(key, m.max); e.preventDefault(); }
+  });
+}
+
+function makeControl(name, parent) {
+  const key = "PAR_" + name;
+  const m = meta(key);
+  const wrap = el("div", { class: "ctl" }, parent);
+  if (!m) { wrap.classList.add("disabled"); el("div", { class: "value", text: "?" }, wrap); el("div", { class: "label", text: name }, wrap); return; }
+  const valueEl = el("div", { class: "value" }, wrap);
+  let widget;
+  const title = m.p.long + (m.why ? " — " + m.why : "");
+
+  if (m.kind === "knob") {
+    widget = el("svg:svg", { class: "knob", viewBox: "0 0 46 46", role: "slider", tabindex: m.disabled ? "-1" : "0",
+      "aria-label": m.p.long, "aria-valuemin": m.min, "aria-valuemax": m.max }, wrap);
+    el("svg:title", { text: title }, widget);
+    el("svg:path", { class: "trk", d: arcPath(23, 23, 19, START, START + ARC) }, widget);
+    const val = el("svg:path", { class: "val" }, widget);
+    el("svg:circle", { class: "cap", cx: 23, cy: 23, r: 13 }, widget);
+    const ptr = el("svg:line", { class: "ptr", x1: 23, y1: 23, x2: 23, y2: 12 }, widget);
+    const update = () => {
+      const v = state.values[key];
+      const known = v != null;
+      wrap.classList.toggle("unknown", !known);
+      const f = known ? (v - m.min) / (m.max - m.min || 1) : 0;
+      const a = START + ARC * f;
+      val.setAttribute("d", known && f > 0 ? arcPath(23, 23, 19, START, a) : "");
+      ptr.setAttribute("transform", `rotate(${a + 90} 23 23)`);
+      ptr.style.display = known ? "" : "none";
+      valueEl.textContent = known ? m.fmt(v) : "--";
+      widget.setAttribute("aria-valuenow", known ? v : m.min);
+      widget.setAttribute("aria-valuetext", known ? m.fmt(v) : "unknown");
+    };
+    controls.set(key, [...(controls.get(key) || []), update]);
+    attachDrag(widget, key, m, Math.max(1.5, 220 / (m.max - m.min + 1)));  // full range in ~220 px
+    update();
+  } else if (m.kind === "toggle") {
+    widget = el("button", { class: "tog", type: "button", title, "aria-label": m.p.long }, wrap);
+    const update = () => {
+      const v = state.values[key];
+      wrap.classList.toggle("unknown", v == null);
+      widget.textContent = v == null ? "--" : m.fmt(v);
+      widget.classList.toggle("on", v === 1);
+      widget.setAttribute("aria-pressed", v === 1 ? "true" : "false");
+      valueEl.textContent = "";
+    };
+    controls.set(key, [...(controls.get(key) || []), update]);
+    widget.addEventListener("click", () => { if (!m.disabled) setValue(key, (state.values[key] ?? 0) ? 0 : 1); });
+    update();
+  } else {
+    widget = el("button", { class: "sel", type: "button", title, "aria-label": m.p.long, "aria-haspopup": "listbox" }, wrap);
+    const update = () => {
+      const v = state.values[key];
+      wrap.classList.toggle("unknown", v == null);
+      widget.textContent = v == null ? "--" : m.fmt(v);
+      valueEl.textContent = "";
+    };
+    controls.set(key, [...(controls.get(key) || []), update]);
+    attachDrag(widget, key, m, 14);
+    widget.addEventListener("click", () => {
+      if (m.disabled || widget.dataset.dragged === "1") return;
+      openMenu(widget, key, meta(key));
+    });
+    update();
+  }
+  if (m.disabled) { wrap.classList.add("disabled"); widget.setAttribute("aria-disabled", "true"); }
+  el("div", { class: "label", text: m.p.short || name.toLowerCase() }, wrap);
+}
+
+// ---------- popup list ----------
+let pop = null;
+function closeMenu() { if (pop) { pop.remove(); pop = null; } }
+function openMenu(anchor, key, m) {
+  closeMenu();
+  pop = el("div", { class: "menu-pop", role: "listbox", "aria-label": m.p.long }, document.body);
+  const cur = state.values[key];
+  m.list.forEach((label, i) => {
+    const b = el("button", { type: "button", role: "option", text: label, class: i === cur ? "cur" : "" }, pop);
+    b.setAttribute("aria-selected", i === cur ? "true" : "false");
+    b.addEventListener("click", () => { setValue(key, i); closeMenu(); anchor.focus(); });
+  });
+  const r = anchor.getBoundingClientRect();
+  pop.style.left = Math.min(r.left, window.innerWidth - pop.offsetWidth - 8) + "px";
+  const below = r.bottom + 4;
+  pop.style.top = (below + pop.offsetHeight > window.innerHeight ? Math.max(8, r.top - pop.offsetHeight - 4) : below) + "px";
+  (pop.querySelector(".cur") || pop.firstChild)?.focus({ preventScroll: true });
+  pop.addEventListener("keydown", (e) => {
+    const items = [...pop.querySelectorAll("button")];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { items[Math.min(items.length - 1, i + 1)].focus({ preventScroll: false }); e.preventDefault(); }
+    if (e.key === "ArrowUp") { items[Math.max(0, i - 1)].focus(); e.preventDefault(); }
+    if (e.key === "Escape") { closeMenu(); anchor.focus(); }
+  });
+}
+document.addEventListener("pointerdown", (e) => { if (pop && !pop.contains(e.target)) closeMenu(); });
+
+// ---------- diagram ----------
+const diagram = document.getElementById("diagram");
+const wrapEl = document.getElementById("diagram-wrap");
+
+function anchor(rects, spec) {
+  const [id, side] = spec.split(":");
+  const r = rects[id];
+  if (side === "t") return [r.x + r.w / 2, r.y];
+  if (side === "b") return [r.x + r.w / 2, r.y + r.h];
+  if (side === "l") return [r.x, r.y + r.h / 2];
+  return [r.x + r.w, r.y + r.h / 2];
+}
+function route(a, b, fromSide, toSide) {
+  const [x0, y0] = a, [x1, y1] = b;
+  const horiz = (s) => s === "l" || s === "r";
+  if (horiz(fromSide) && horiz(toSide)) {
+    if (Math.abs(y0 - y1) < 1) return [a, b];
+    const mx = (x0 + x1) / 2;
+    return [a, [mx, y0], [mx, y1], b];
+  }
+  if (!horiz(fromSide) && !horiz(toSide)) {
+    if (Math.abs(x0 - x1) < 1) return [a, b];
+    const my = (y0 + y1) / 2;
+    return [a, [x0, my], [x1, my], b];
+  }
+  if (horiz(fromSide)) return [a, [x1, y0], b];
+  return [a, [x0, y1], b];
+}
+
+function dripPath(x, y, w, h) {
+  // Paint drip under the MIX group, after the diagrams.
+  const b = y + h;
+  return `M${x} ${y} H${x + w} V${b + 40}
+    q-6 34 -10 0 V${b + 8} q-4 22 -10 4 V${b + 18}
+    q-5 40 -12 6 V${b + 2} H${x + w - 70} q-3 26 -10 6 V${b + 6}
+    q-6 48 -13 4 V${b} H${x + 40} q-4 30 -11 8 V${b + 4}
+    q-6 22 -12 0 Q${x + 4} ${b - 10} ${x} ${b - 40} Z`;
+}
+
+function renderVoice(v) {
+  controls.clear();
+  diagram.replaceChildren();
+  const rects = {};
+  v.blocks.forEach((b) => (rects[b.id] = b));
+
+  const title = el("div", { class: "title" }, diagram);
+  el("div", { class: "big", text: v.title }, title);
+  el("div", { class: "sub", text: v.sub }, title);
+
+  const svg = el("svg:svg", { class: "wires", viewBox: `0 0 ${CANVAS.w} ${CANVAS.h}`, width: CANVAS.w, height: CANVAS.h }, diagram);
+  const defs = el("svg:defs", {}, svg);
+  const mk = el("svg:marker", { id: "arrow", viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "5", markerHeight: "5", orient: "auto-start-reverse" }, defs);
+  el("svg:path", { d: "M0 0 L10 5 L0 10 Z", fill: "#F1F1F2" }, mk);
+
+  // groups (behind blocks)
+  const groupLayer = el("svg:g", {}, svg);
+  v.groups.forEach((g) => {
+    el("svg:rect", { x: g.x, y: g.y, width: g.w, height: g.h, fill: "#8CC63F" }, groupLayer);
+    if (g.drip) el("svg:path", { d: dripPath(1258, g.y + g.h - 2, 158, 200), fill: "#8CC63F" }, groupLayer);
+    const lab = el("div", { class: "group-label", text: g.label }, diagram);
+    lab.style.left = g.lx + "px"; lab.style.top = g.ly + "px";
+  });
+
+  // wires
+  const wireLayer = el("svg:g", { fill: "none", stroke: "#F1F1F2", "stroke-width": "4", "stroke-linejoin": "miter" }, svg);
+  v.wires.forEach((w) => {
+    const fs = w.from.split(":")[1], ts = w.to.split(":")[1];
+    const pts = route(anchor(rects, w.from), anchor(rects, w.to), fs, ts);
+    const attrs = { points: pts.map((p) => p.join(",")).join(" "), "marker-end": "url(#arrow)" };
+    if (w.mod) attrs["stroke-dasharray"] = "10 9";
+    el("svg:polyline", attrs, wireLayer);
+  });
+  diagram.appendChild(svg);
+  svg.after(...[...diagram.querySelectorAll(".group-label")]);
+
+  // blocks
+  v.blocks.forEach((b) => {
+    const blk = el("section", { class: "block" + (b.inGroup ? " in-group" : "") + (b.static ? " static" : ""), "aria-label": b.title }, diagram);
+    Object.assign(blk.style, { left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
+    if (b.static) { blk.textContent = b.title; return; }
+    el("h2", { text: b.title }, blk);
+    const ctl = el("div", { class: "controls" }, blk);
+    b.params.forEach((name) => makeControl(name, ctl));
+  });
+
+  // legend, after the diagrams' SIGNALS box
+  const L = v.legend;
+  const lt = el("div", { class: "legend-title", text: "SIGNALS" }, diagram);
+  lt.style.left = L.x + "px"; lt.style.top = L.y - 18 + "px";
+  const leg = el("div", { class: "legend" }, diagram);
+  leg.style.left = L.x + "px"; leg.style.top = L.y + "px";
+  [["MODULATION", true], ["AUDIO", false]].forEach(([txt, dash]) => {
+    const row = el("div", { class: "row" }, leg);
+    const s = el("svg:svg", { viewBox: "0 0 90 6" }, row);
+    el("svg:line", { x1: 0, y1: 3, x2: 90, y2: 3, stroke: "#231F20", "stroke-width": 5, ...(dash ? { "stroke-dasharray": "10 6" } : {}) }, s);
+    el("span", { text: txt }, row);
+  });
+  const hint = el("div", { class: "hint" }, diagram);
+  hint.style.left = L.x + "px"; hint.style.top = L.y + 78 + "px";
+  hint.innerHTML = "<b>Drag</b> up/down · <b>Shift</b> fine · <b>Wheel</b> · <b>Arrows</b>";
+}
+
+function fit() {
+  const avail = wrapEl.clientWidth;
+  const s = Math.min(1, avail / CANVAS.w);
+  diagram.style.transform = `scale(${s})`;
+  wrapEl.style.height = CANVAS.h * s + "px";
+}
+
+// ---------- tabs ----------
+const tabsEl = document.getElementById("tabs");
+function selectVoice(key) {
+  const v = VOICES.find((x) => x.key === key) || VOICES[0];
+  state.settings.voice = v.key; save();
+  tabsEl.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", t.dataset.key === v.key ? "true" : "false"));
+  renderVoice(v);
+  fit();
+}
+VOICES.forEach((v) => {
+  const t = el("button", { class: "tab", type: "button", role: "tab", text: v.tab }, tabsEl);
+  t.dataset.key = v.key;
+  t.addEventListener("click", () => selectVoice(v.key));
+});
+
+// ---------- settings bar ----------
+const outSel = document.getElementById("midi-out");
+const inSel = document.getElementById("midi-in");
+const chSel = document.getElementById("midi-ch");
+const smpIn = document.getElementById("samples");
+
+for (let c = 1; c <= 16; c++) el("option", { value: c, text: c }, chSel);
+chSel.value = state.settings.channel;
+
+function fillPorts() {
+  const fill = (sel, ports, saved) => {
+    const cur = sel.value || saved;
+    sel.replaceChildren(el("option", { value: "", text: "— none —" }));
+    ports.forEach((p) => el("option", { value: p.id, text: p.name }, sel));
+    const guess = ports.find((p) => /lxr|sonic|potion/i.test(p.name));
+    sel.value = ports.some((p) => p.id === cur) ? cur : guess ? guess.id : "";
+  };
+  fill(outSel, midi.outputs(), state.settings.out);
+  fill(inSel, midi.inputs(), state.settings.inp);
+  midi.setOutput(outSel.value);
+  midi.setInput(inSel.value);
+}
+outSel.addEventListener("change", () => { state.settings.out = outSel.value; save(); midi.setOutput(outSel.value); });
+inSel.addEventListener("change", () => { state.settings.inp = inSel.value; save(); midi.setInput(inSel.value); });
+chSel.addEventListener("change", () => { state.settings.channel = +chSel.value; midi.channel = +chSel.value; save(); });
+smpIn.addEventListener("change", () => {
+  state.settings.samples = Math.max(0, Math.min(122, smpIn.value | 0));
+  smpIn.value = state.settings.samples; save(); selectVoice(state.settings.voice);
+});
+
+// ---------- patch files ----------
+const toastEl = document.getElementById("toast");
+let toastTimer = null;
+function toast(msg) {
+  toastEl.textContent = msg; toastEl.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+}
+
+document.getElementById("send-all").addEventListener("click", () => {
+  if (!midi.out) { toast("Select a MIDI output first"); return; }
+  let n = 0;
+  for (const [key, v] of Object.entries(state.values)) {
+    if (midi.addressable(key)) { midi.send(key, v); n++; }
+  }
+  toast(n ? `Sending ${n} parameters` : "No values to send yet");
+});
+
+document.getElementById("save").addEventListener("click", () => {
+  const data = { format: "lxr-editor-patch", version: 1, values: state.values };
+  const blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
+  const a = el("a", { href: URL.createObjectURL(blob), download: "lxr-patch.json" });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+const fileIn = document.getElementById("file");
+document.getElementById("load").addEventListener("click", () => fileIn.click());
+fileIn.addEventListener("change", async () => {
+  const f = fileIn.files[0]; fileIn.value = "";
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (data.format !== "lxr-editor-patch" || typeof data.values !== "object") throw new Error("not a patch file");
+    let n = 0;
+    for (const [key, v] of Object.entries(data.values)) {
+      if (PARAMS[key] && Number.isInteger(v)) { setValue(key, v); n++; }
+    }
+    toast(`Loaded ${n} parameters` + (midi.out ? " and sending" : ""));
+  } catch (e) {
+    toast("Could not load: " + e.message);
+  }
+});
+
+// ---------- start ----------
+load();
+chSel.value = state.settings.channel;
+midi.channel = state.settings.channel;
+midi.setInterval(state.settings.interval);
+smpIn.value = state.settings.samples;
+selectVoice(state.settings.voice);
+window.addEventListener("resize", fit);
+new ResizeObserver(fit).observe(wrapEl);
+document.getElementById("connect").addEventListener("click", async () => { if (await midi.init()) fillPorts(); });
+if (midi.supported) midi.init().then((ok) => ok && fillPorts());
+else midi.onStatus("err", "WebMIDI not available — use Chrome or Edge");

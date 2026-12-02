@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""Generate js/params.js for the LXR editor from the Catalyst firmware source.
+
+Usage:  python -I tools/gen_params.py <path-to-catalyst-repo> [out.js]
+
+Everything the editor knows about a parameter comes from the firmware:
+  front/LxrAvr/Parameters.h            PAR_* enum (raw parameter ids)
+  front/LxrAvr/Menu/menu.c             parameter_dtypes[] (value type, list id)
+                                       valueNames[] (TEXT_* -> short/long label)
+  front/LxrAvr/Menu/menu.h             TEXT_/SHORT_/LONG_ enums
+  front/LxrAvr/Menu/MenuText.h         value lists (filterTypes, waveformNames...)
+                                       shortNames[] / longNames[] strings
+  front/LxrAvr/Menu/menuPages.h        which TEXT_ label each PAR_ uses
+  mainboard/.../MIDI/GlobalMidiParser.c  Global CC and NRPN receive tables
+"""
+import json
+import os
+import re
+import sys
+
+DEFINES = {}  # every #if/#ifdef symbol not listed here evaluates false
+
+
+def read(path):
+    with open(path, encoding="latin-1") as f:
+        return f.read()
+
+
+def strip_comments(s):
+    """Remove // and /* */ comments, leaving string and char literals intact."""
+    out, i, n = [], 0, len(s)
+    while i < n:
+        c = s[i]
+        if c in "\"'":
+            j = i + 1
+            while j < n and s[j] != c:
+                j += 2 if s[j] == "\\" else 1
+            out.append(s[i:j + 1])
+            i = j + 1
+        elif s.startswith("//", i):
+            j = s.find("\n", i)
+            i = n if j < 0 else j
+        elif s.startswith("/*", i):
+            j = s.find("*/", i + 2)
+            out.append(" ")
+            i = n if j < 0 else j + 2
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def preprocess(s):
+    """Drop #if/#ifdef/#else branches that are false; keep the rest."""
+    out = []
+    stack = []  # per open #if: [parent_active, branch_taken, active]
+    def active():
+        return stack[-1][2] if stack else True
+    for line in s.splitlines():
+        t = line.strip()
+        m = re.match(r"#\s*(ifdef|ifndef|if)\b\s*(.*)", t)
+        if m:
+            kind, expr = m.group(1), re.sub(r"//.*|/\*.*", "", m.group(2)).strip()
+            if kind == "ifdef":
+                val = expr in DEFINES
+            elif kind == "ifndef":
+                val = expr not in DEFINES
+            elif re.fullmatch(r"\d+", expr):
+                val = int(expr) != 0
+            else:
+                val = bool(DEFINES.get(expr, 0))
+            parent = active()
+            stack.append([parent, val, parent and val])
+            continue
+        if re.match(r"#\s*else\b", t):
+            parent, taken, _ = stack[-1]
+            stack[-1] = [parent, True, parent and not taken]
+            continue
+        if re.match(r"#\s*endif\b", t):
+            stack.pop()
+            continue
+        if active():
+            out.append(line)
+    return "\n".join(out)
+
+
+def parse_enum(src, enum_name):
+    """Return {NAME: value} for `enum enum_name { ... }`."""
+    src = strip_comments(preprocess(src))
+    m = re.search(r"enum\s+" + enum_name + r"\s*\{(.*?)\}", src, flags=re.S)
+    if not m:
+        raise SystemExit("enum %s not found" % enum_name)
+    vals, nxt = {}, 0
+    for item in m.group(1).split(","):
+        item = item.strip()
+        if not item:
+            continue
+        if "=" in item:
+            name, expr = [x.strip() for x in item.split("=", 1)]
+            expr = expr.strip("() ")
+            if re.fullmatch(r"-?\d+", expr):
+                v = int(expr)
+            elif re.fullmatch(r"0x[0-9a-fA-F]+", expr):
+                v = int(expr, 16)
+            elif expr in vals:
+                v = vals[expr]
+            else:
+                mm = re.fullmatch(r"(\w+)\s*([+-])\s*(\d+)", expr)
+                if not mm or mm.group(1) not in vals:
+                    raise SystemExit("cannot evaluate %s = %s" % (name, expr))
+                v = vals[mm.group(1)] + (int(mm.group(3)) * (1 if mm.group(2) == "+" else -1))
+        else:
+            name, v = item, nxt
+        vals[name] = v
+        nxt = v + 1
+    return vals
+
+
+def parse_string_rows(src, array_name):
+    """Return the string rows of `const char array_name[][N] PROGMEM = {...}`."""
+    src = preprocess(src)
+    m = re.search(r"const\s+char\s+" + array_name + r"\s*\[\]\s*\[\d+\]\s*PROGMEM\s*=\s*\{(.*?)\n\s*\}\s*;",
+                  src, flags=re.S)
+    if not m:
+        raise SystemExit("array %s not found" % array_name)
+    body = strip_comments(m.group(1))
+    rows = re.findall(r"\{\s*(\"(?:[^\"\\]|\\.)*\"|\d+)\s*\}", body)
+    out = []
+    for r in rows:
+        out.append(int(r) if r.isdigit() else bytes(r[1:-1], "latin-1").decode("unicode_escape"))
+    return out
+
+
+def parse_list(src, array_name):
+    rows = parse_string_rows(src, array_name)
+    count, names = rows[0], rows[1:]
+    return [n.strip() for n in names[:count]]
+
+
+def main():
+    repo = sys.argv[1]
+    out_path = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), "..", "js", "params.js")
+    avr = os.path.join(repo, "front", "LxrAvr")
+    params_h = read(os.path.join(avr, "Parameters.h"))
+    menu_c = read(os.path.join(avr, "Menu", "menu.c"))
+    menu_h = read(os.path.join(avr, "Menu", "menu.h"))
+    text_h = read(os.path.join(avr, "Menu", "MenuText.h"))
+    pages_h = read(os.path.join(avr, "Menu", "menuPages.h"))
+    gmp_c = read(os.path.join(repo, "mainboard", "LxrStm32", "src", "MIDI", "GlobalMidiParser.c"))
+
+    par = parse_enum(params_h, "ParamEnums")
+    par_by_index = {}
+    for name, v in par.items():
+        if name.startswith("PAR_") and v not in par_by_index:
+            par_by_index[v] = name
+    dtypes = parse_enum(menu_h, "Datatypes")
+    dtype_name = {v: k for k, v in dtypes.items()}
+    menu_ids = {k: int(v) for k, v in re.findall(r"#define\s+(MENU_\w+)\s+(\d+)", text_h)}
+
+    # parameter_dtypes[] : one element per PAR index
+    m = re.search(r"parameter_dtypes\s*\[\s*NUM_PARAMS\s*\]\s*=\s*\{(.*?)\n\s*\}\s*;", preprocess(menu_c), flags=re.S)
+    elems = [e.strip() for e in strip_comments(m.group(1)).split(",") if e.strip()]
+    if len(elems) != par["NUM_PARAMS"]:
+        raise SystemExit("parameter_dtypes has %d entries, NUM_PARAMS is %d" % (len(elems), par["NUM_PARAMS"]))
+    ptype = {}
+    for idx, e in enumerate(elems):
+        d = re.search(r"(DTYPE_\w+)", e).group(1)
+        mm = re.search(r"\((MENU_\w+)\s*<<\s*4\)", e)
+        ptype[idx] = (d, menu_ids[mm.group(1)] if mm else None)
+
+    # value lists, keyed by MENU_ id (mirrors getMaxEntriesForMenu()/getMenuItemNameForValue())
+    list_arrays = {
+        "MENU_FILTER": "filterTypes", "MENU_WAVEFORM": "waveformNames", "MENU_AUDIO_OUT": "outputNames",
+        "MENU_ROLL_RATES": "rollRateNames", "MENU_SYNC_RATES": "syncRateNames", "MENU_LFO_WAVES": "lfoWaveNames",
+        "MENU_RETRIGGER": "retriggerNames", "MENU_NEXT_PATTERN": "nextPatternNames", "MENU_SEQ_QUANT": "quantisationNames",
+        "MENU_TRANS": "transientNames", "MENU_MIDI": "midiModes", "MENU_MIDI_ROUTING": "midiRoutingNames",
+        "MENU_MIDI_FILTERING": "midiFilterNames", "MENU_PPQ": "ppqNames", "MENU_TRACK_SCALE": "trackScaleNames",
+        "MENU_FILE_LOAD_BACKGROUND": "backgroundLoadNames",
+    }
+    lists = {}
+    for menu_name, arr in list_arrays.items():
+        lists[str(menu_ids[menu_name])] = parse_list(text_h, arr)
+
+    # labels: TEXT_x -> (SHORT_y, LONG_z) via valueNames[], then strings
+    text_enum = parse_enum(menu_h, "NamesEnum")
+    short_enum = parse_enum(menu_h, "shortNamesEnum")
+    long_enum = parse_enum(menu_h, "longNamesEnum")
+    short_str = parse_string_rows(text_h, "shortNames")
+    long_str = parse_string_rows(text_h, "longNames")
+    m = re.search(r"valueNames\s*\[\s*NUM_NAMES\s*\]\s*PROGMEM\s*=\s*\{(.*?)\n\s*\}\s*;", preprocess(menu_c), flags=re.S)
+    triples = re.findall(r"\{\s*(SHORT_\w+)\s*,\s*(CAT_\w+)\s*,\s*(LONG_\w+)\s*\}", strip_comments(m.group(1)))
+    text_by_index = {v: k for k, v in text_enum.items()}
+    label_of_text = {}
+    for i, (s, _c, l) in enumerate(triples):
+        tname = text_by_index.get(i)
+        if tname:
+            label_of_text[tname] = (short_str[short_enum[s]].strip(), long_str[long_enum[l]].strip())
+
+    # menuPages.h: TEXT_ label used for each PAR_ (first occurrence wins)
+    label_of_par = {}
+    body = strip_comments(preprocess(pages_h))
+    for row in re.findall(r"\{([^{}]*TEXT_[^{}]*)\}", body):
+        toks = [t.strip() for t in row.split(",") if t.strip()]
+        texts = [t for t in toks if t.startswith("TEXT_")]
+        pars = [t for t in toks if t.startswith("PAR_")]
+        for t, p in zip(texts, pars):
+            if p != "PAR_NONE" and t in label_of_text and p not in label_of_par:
+                label_of_par[p] = label_of_text[t]
+
+    # Global CC / NRPN receive tables
+    def table(name):
+        """Designated ([n] = PAR_X) or positional (PAR_X, PAR_Y, ...) initializer."""
+        m = re.search(name + r"\s*\[[^\]]*\]\s*=\s*\{(.*?)\}\s*;", strip_comments(gmp_c), flags=re.S)
+        body = m.group(1)
+        if "[" in body:
+            return {int(n): p for n, p in re.findall(r"\[(\d+)\]\s*=\s*(PAR_\w+)", body)}
+        items = [t.strip() for t in body.split(",") if t.strip()]
+        return {i: p for i, p in enumerate(items) if p.startswith("PAR_") and p != "PAR_NONE"}
+    cc_tab, nrpn_tab = table("globalMidiParser_ccToRawParam"), table("globalMidiParser_nrpnToRawParam")
+    addr = {}
+    for n, p in nrpn_tab.items():
+        addr.setdefault(p, {})["nrpn"] = n
+    for n, p in cc_tab.items():
+        addr.setdefault(p, {})["cc"] = n  # CC preferred when both exist (as firmware TX)
+
+    # The 18 target selectors Catalyst keeps out of MIDI TX (unverified value domain).
+    excluded = re.compile(r"PAR_(VEL_DEST_|VOICE_LFO|TARGET_LFO)\d$")
+    params = {}
+    for name in sorted(set(label_of_par) | set(addr), key=lambda n: par.get(n, 9999)):
+        if name not in par:
+            continue
+        idx = par[name]
+        d, menu = ptype[idx]
+        short, long_ = label_of_par.get(name, ("", ""))
+        params[name] = {
+            "id": idx, "type": d, "menu": menu, "short": short, "long": long_,
+            "cc": addr.get(name, {}).get("cc"), "nrpn": addr.get(name, {}).get("nrpn"),
+            "excluded": bool(excluded.match(name)),
+        }
+
+    data = {"source": "Catalyst firmware", "params": params, "lists": lists,
+            "text": {"off": "off", "on": "on", "mix": "mix", "fm": "fm", "any": "any"}}
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("// Generated by tools/gen_params.py from the Catalyst firmware source. Do not edit.\n")
+        f.write("export const LXR = ")
+        json.dump(data, f, indent=1, ensure_ascii=False)
+        f.write(";\n")
+    mapped = sum(1 for p in params.values() if p["cc"] is not None or p["nrpn"] is not None)
+    print("params: %d (MIDI-mapped %d), lists: %d -> %s" % (len(params), mapped, len(lists), out_path))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,12 +1,30 @@
 # lxr-editor
 
-Browser (WebMIDI) editor for the LXR drum synthesizer running Catalyst firmware.
+Browser (WebMIDI) sound editor for the LXR drum synthesizer running Catalyst firmware.
+Each voice page is laid out like its signal-flow diagram, with knobs in the blocks.
 
 ## Requirements
 
-- Chrome or Edge (WebMIDI).
+- Chrome or Edge (WebMIDI). Firefox needs a site permission; Safari has no WebMIDI.
 - LXR connected over USB MIDI.
-- On the LXR: Global MIDI channel set (1–16), `rxf` including **C**, and `txf` including **C** for knob feedback.
+- On the LXR (global menu):
+  - `ch` (Global MIDI channel) set to 1–16, and the same channel chosen in the editor.
+  - `rxf` including **C**, so it accepts the editor's CC/NRPN.
+  - `txf` including **C**, so knob and menu edits on the LXR show up in the editor.
+
+## Use
+
+- **Drag** a knob up/down, **Shift**-drag for fine steps, **wheel**, or **arrow keys** when focused.
+- Lists (`wav`, `typ`, `snc`…) open on click; drag or wheel also steps them.
+- **Samples**: number of imported samples on the LXR, so `wav` lists them as `s0`, `s1`…
+- **Send all** sends every value the editor knows. **Save**/**Load** use patch files on your computer.
+- Values show `--` until set here or received from the LXR. Catalyst doesn't send its kit on load,
+  so turn a knob on the LXR (or load a patch file) to sync a parameter.
+- Greyed out: LFO `voi`/`dst` and velocity `dst` (Catalyst does not exchange these over MIDI yet)
+  and `len` (no MIDI address). Set those on the LXR.
+
+Sending is paced (one parameter every 3 ms, latest value wins), so knob sweeps and Send all
+don't flood the LXR's front panel.
 
 ## Run locally
 
@@ -17,6 +35,14 @@ python -m http.server 8000
 ```
 
 then open <http://localhost:8000/>.
+
+## Parameter data
+
+`js/params.js` is generated from the Catalyst source (menu labels, value lists, CC/NRPN tables):
+
+```
+python -I tools/gen_params.py <path-to-catalyst-repo> js/params.js
+```
 
 ## Hosting
 

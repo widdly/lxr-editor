@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LXR Editor</title>
+  <meta name="description" content="WebMIDI sound editor for the LXR drum synthesizer (Catalyst firmware).">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">LXR<small>EDITOR</small></div>
+    <label class="setting">MIDI out <select id="midi-out"></select></label>
+    <label class="setting">MIDI in <select id="midi-in"></select></label>
+    <label class="setting">Global ch <select id="midi-ch"></select></label>
+    <label class="setting" title="Number of imported samples on the LXR (listed as s0, s1... after the waveforms)">Samples <input id="samples" type="number" min="0" max="122" value="0"></label>
+    <span id="status" class="status">Starting…</span>
+    <span class="spacer"></span>
+    <button id="connect" class="btn" type="button">Connect MIDI</button>
+    <button id="send-all" class="btn" type="button">Send all</button>
+    <button id="load" class="btn" type="button">Load</button>
+    <button id="save" class="btn" type="button">Save</button>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </header>
+  <nav id="tabs" class="tabs" role="tablist" aria-label="Voices"></nav>
+  <main class="stage">
+    <div id="diagram-wrap" class="diagram-wrap">
+      <div id="diagram" class="diagram"></div>
+    </div>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
