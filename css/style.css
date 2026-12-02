@@ -89,6 +89,9 @@ button, select, input { font-family: var(--font); }
 /* LFO LED (colour per voice LFO) and the dots marking modulated controls */
 .led { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin-left: 8px; vertical-align: 2px; }
 .mod-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 3px; vertical-align: 1px; }
+.lfo-legend { position: absolute; display: flex; gap: 20px; font-size: 13px; font-weight: 700; color: var(--block); white-space: nowrap; }
+.lfo-legend .item { display: flex; align-items: center; gap: 6px; }
+.legend-led { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin: 0; vertical-align: 0; }
 @keyframes lfo-pulse { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .led, .mod-dot { animation: none !important; } }
 .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; }

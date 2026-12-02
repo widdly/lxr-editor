@@ -462,7 +462,7 @@ function renderVoice(v) {
   v.blocks.forEach((b) => {
     const blk = el("section", { class: "block" + (b.inGroup ? " in-group" : "") + (b.any ? " any" : ""), "aria-label": b.lfo ? `LFO ${b.lfo}` : b.title }, diagram);
     Object.assign(blk.style, { left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
-    const h = el("h2", { text: b.title }, blk);
+    const h = el("h2", { text: b.lfo ? `LFO ${b.lfo}` : b.title }, blk);
     if (b.lfo) {
       const led = el("span", { class: "led", "data-lfo": b.lfo, title: `LFO ${b.lfo} (pulses at its rate; ${ASSUMED_BPM} BPM assumed when synced)` }, h);
       led.style.background = LFO_COLORS[b.lfo];
@@ -486,6 +486,19 @@ function renderVoice(v) {
   const hint = el("div", { class: "hint" }, diagram);
   hint.style.left = L.x + "px"; hint.style.top = L.y + 78 + "px";
   hint.innerHTML = "<b>Drag</b> up/down · <b>Shift</b> fine · <b>Wheel</b> · <b>Arrows</b>";
+
+  // LFO colour legend: each dot pulses at its LFO's rate (refreshMods()).
+  const lg = el("div", { class: "lfo-legend", "aria-label": "Modulation colours" }, diagram);
+  lg.style.left = L.x + "px"; lg.style.top = L.y + 104 + "px";
+  for (let n = 1; n <= 6; n++) {
+    const item = el("span", { class: "item" }, lg);
+    const dot = el("span", { class: "led legend-led", "data-lfo": n }, item);
+    dot.style.background = LFO_COLORS[n];
+    el("span", { text: `LFO ${n}` }, item);
+  }
+  const vel = el("span", { class: "item" }, lg);
+  el("span", { class: "legend-led" }, vel).style.background = VEL_COLOR;
+  el("span", { text: "VELOCITY" }, vel);
   refreshMods();
 }
 
