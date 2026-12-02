@@ -1,8 +1,5 @@
 # lxr-editor
 
-Browser (WebMIDI) sound editor for the LXR drum synthesizer running Catalyst firmware.
-Each voice page is laid out like its signal-flow diagram, with knobs in the blocks.
-
 **Open it: <https://widdly.github.io/lxr-editor/>**
 
 ## Requirements
