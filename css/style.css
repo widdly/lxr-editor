@@ -94,11 +94,16 @@ button, select, input { font-family: var(--font); }
 .legend-led { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin: 0; vertical-align: 0; }
 @keyframes lfo-pulse { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .led, .mod-dot { animation: none !important; } }
-.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; }
+.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 4px; }
 
 /* ---------- controls ---------- */
-.ctl { width: 58px; display: flex; flex-direction: column; align-items: center; user-select: none; }
-.ctl .label { font-size: 11px; font-weight: 700; text-transform: uppercase; margin-top: 2px; }
+.ctl { width: 62px; display: flex; flex-direction: column; align-items: center; user-select: none; }
+/* every label gets the same two-line box, so knobs stay level across a block */
+.ctl .label .tail { white-space: nowrap; }
+.ctl .label {
+  font-size: 10.5px; font-weight: 700; line-height: 12px; height: 24px; margin-top: 3px;
+  width: 100%; text-align: center; white-space: normal; overflow: hidden; overflow-wrap: break-word;
+}
 .ctl .value { font-size: 12px; font-weight: 700; height: 15px; line-height: 15px; color: var(--ink); white-space: nowrap; }
 .ctl.unknown .value { color: var(--muted); }
 .ctl.disabled { opacity: 0.35; }

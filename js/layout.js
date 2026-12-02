@@ -6,12 +6,12 @@
 // Grid: every left-to-right arrow spans GAP, every vertical arrow spans VGAP,
 // and blocks sit in fixed rows and columns, like the diagrams.
 
-const GAP = 40;          // horizontal gap between chained blocks (arrow length)
-const VGAP = 80;         // vertical gap between stacked blocks (arrow length)
-const H1 = 120;          // block height, one row of controls
-const H2 = 206;          // block height, two rows
+const GAP = 36;          // horizontal gap between chained blocks (arrow length)
+const VGAP = 64;         // vertical gap between stacked blocks (arrow length)
+const H1 = 130;          // block height, one row of controls (two-line labels)
+const H2 = 220;          // block height, two rows
 const PAD = 20;          // green group padding around its blocks
-const W = (n) => n * 64 + 20;   // block width for n controls
+const W = (n) => n * 66 + 20;   // block width for n controls (62 px cell + 4 px gap)
 const W_ANY = 96;        // velocity ANY PARAMETER box (one control, two-line title)
 
 // rows
@@ -26,16 +26,16 @@ const X_VELANY = X_MOD + W(2) + GAP;
 const MOD_RIGHT = X_VELANY + W_ANY + PAD;
 
 // main row, left to right
-const X_OSC = MOD_RIGHT + GAP;                     // 384
-const X_FIL = X_OSC + W(3) + GAP;                  // 636
-const X_AMP = X_FIL + W(4) + GAP;                  // 952
-const X_DRV = X_AMP + W(3) + GAP;                  // 1204
-const X_SP = X_DRV + W(1) + GAP;                   // 1328
+const X_OSC = MOD_RIGHT + GAP;                     // 380
+const X_FIL = X_OSC + W(3) + GAP;                  // 634
+const X_AMP = X_FIL + W(4) + GAP;                  // 954
+const X_DRV = X_AMP + W(3) + GAP;                  // 1208
+const X_SP = X_DRV + W(1) + GAP;                   // 1330
 const MIX_GROUP = { x: X_AMP - PAD, y: ROW - PAD, w: X_SP + W(1) + PAD - (X_AMP - PAD), h: H1 + 2 * PAD };
 
 // LFO and its ANY PARAMETER box (voi, dst) just below it, above the MOD group
-const LFO_ANY_Y = ROW - PAD - 40 - H1;             // 272
-const LFO_Y = LFO_ANY_Y - 36 - H2;                 // 30
+const LFO_ANY_Y = ROW - PAD - 32 - H1;             // 270
+const LFO_Y = LFO_ANY_Y - 28 - H2;                 // 22
 
 function lfo(n) {
   return [

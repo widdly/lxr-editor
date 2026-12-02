@@ -84,6 +84,22 @@ function meta(key) {
   return m;
 }
 
+// ---------- display names ----------
+// The LXR's long (edit-mode) names, with its 8-character display clipping
+// written out. Names that aren't clipped are shown exactly as the LXR has them.
+const FULL_NAMES = {
+  Frequncy: "Frequency", "Freqcy 1": "Frequency 1", "Freqcy 2": "Frequency 2", Resnance: "Resonance",
+  Overdriv: "Overdrive", "Dcy Clsd": "Decay closed", "Dcy Open": "Decay open", RepeatCt: "Repeat count",
+  Retriggr: "Retrigger", ClockSnc: "Clock sync", SampleRt: "Sample rate", AudioOut: "Audio out",
+  "Vol mod": "Volume mod", DstVoice: "Target voice", DstParam: "Target", MrphVoice: "Morph voice",
+};
+const FULL_CATS = {
+  Oscilltr: "Oscillator", Transnt: "Transient", Individ: "Individual", "Nois/Osc": "Noise/Osc",
+  PitchMod: "Pitch mod", "Veloc EG": "Velocity EG",
+};
+const fullName = (s) => FULL_NAMES[s] ?? s;
+const fullCat = (s) => FULL_CATS[s] ?? s;
+
 // ---------- modulation targets (LXR modTargets[], Menu/Cc2Text.c) ----------
 const MT = LXR.modTargets;
 function targetShort(v) {
@@ -98,7 +114,7 @@ function targetOptions(voice) {
     const t = MT.list[i];
     // Velocity dst is not a modulation target (firmware maps it to none).
     if (!t || t.param.startsWith("PAR_VEL_DEST")) continue;
-    opts.push({ v: i, label: t.short, full: `${t.cat} ${t.long}`.trim() });
+    opts.push({ v: i, label: t.short, full: `${fullCat(t.cat)} ${fullName(t.long)}`.trim() });
   }
   return opts;
 }
@@ -208,7 +224,7 @@ function refreshMods() {
   diagram.querySelectorAll(".led").forEach((led) => pulse(led, Number(led.dataset.lfo)));
   diagram.querySelectorAll(".mod-dot").forEach((d) => d.remove());
   const add = (param, color, n, title) => {
-    diagram.querySelectorAll(`.ctl[data-key="${param}"] .label`).forEach((lab) => {
+    diagram.querySelectorAll(`.ctl[data-key="${param}"] .label .tail`).forEach((lab) => {
       const dot = el("span", { class: "mod-dot", title }, lab);
       dot.style.background = color;
       if (n) pulse(dot, n);
@@ -304,7 +320,7 @@ function makeControl(name, parent) {
   if (!m) { wrap.classList.add("disabled"); el("div", { class: "value", text: "?" }, wrap); el("div", { class: "label", text: name }, wrap); return; }
   const valueEl = el("div", { class: "value" }, wrap);
   let widget;
-  const title = m.p.long + (m.why ? " — " + m.why : "");
+  const title = fullName(m.p.long) + (m.why ? " — " + m.why : "");
 
   if (m.kind === "knob") {
     widget = el("svg:svg", { class: "knob", viewBox: "0 0 46 46", role: "slider", tabindex: m.disabled ? "-1" : "0",
@@ -360,7 +376,11 @@ function makeControl(name, parent) {
     update();
   }
   if (m.disabled) { wrap.classList.add("disabled"); widget.setAttribute("aria-disabled", "true"); }
-  el("div", { class: "label", text: m.p.short || name.toLowerCase() }, wrap);
+  // The last word sits in a no-wrap span so modulation dots stay on its line.
+  const words = (fullName(m.p.long) || m.p.short || name.toLowerCase()).split(" ");
+  const lab = el("div", { class: "label" }, wrap);
+  if (words.length > 1) lab.append(words.slice(0, -1).join(" ") + " ");
+  el("span", { class: "tail", text: words[words.length - 1] }, lab);
 }
 
 // ---------- popup list ----------
