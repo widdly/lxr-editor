@@ -75,6 +75,7 @@ button, select, input { font-family: var(--font); }
 .title { position: absolute; right: 30px; top: 0; text-align: right; font-weight: 700; line-height: 0.85; }
 .title .big { font-size: 112px; letter-spacing: -5px; }
 .title .sub { font-size: 40px; letter-spacing: -1px; }
+.title .voice-file { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; line-height: 1; }
 
 .group { position: absolute; background: var(--green); }
 .group-label { position: absolute; color: var(--green); font-weight: 700; font-size: 24px; letter-spacing: -0.5px; }

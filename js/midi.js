@@ -8,12 +8,25 @@
 //
 // Receive: the LXR sends menu/knob edits as the same CC/NRPN messages when its
 // txf includes C. Those are decoded back to parameter names.
+//
+// Values are kept in the LXR's stored domain (the bytes of a .SND kit file).
+// toMidi()/fromMidi() convert the few parameters whose MIDI value differs
+// (LFO dst and velocity dst travel voice-relative, MIDI_TABLE.md).
+//
+// Kit dump (Catalyst Session 043): SysEx request F0 7D 4C 58 52 01 F7; the
+// reply F0 7D 4C 58 52 02 <ver> <count hi,lo> <count x value hi,lo> <checksum> F7
+// carries the kit's raw parameter values and is passed to onKit(values).
+const SYSEX_HEADER = [0xf0, 0x7d, 0x4c, 0x58, 0x52];
 
 export class LxrMidi {
-  constructor(params, { onValue, onStatus } = {}) {
+  constructor(params, { onValue, onStatus, onKit, toMidi, fromMidi } = {}) {
     this.params = params;
     this.onValue = onValue || (() => {});
     this.onStatus = onStatus || (() => {});
+    this.onKit = onKit || (() => {});
+    this.toMidi = toMidi || ((name, v) => v);
+    this.fromMidi = fromMidi || ((name, v) => v);
+    this.sysex = false;        // SysEx permission granted
     this.access = null;
     this.out = null;
     this.inp = null;
@@ -41,10 +54,16 @@ export class LxrMidi {
   async init() {
     if (!this.supported) { this.onStatus("err", "WebMIDI not available in this browser"); return false; }
     try {
-      this.access = await navigator.requestMIDIAccess({ sysex: false });
+      this.access = await navigator.requestMIDIAccess({ sysex: true });
+      this.sysex = true;
     } catch (e) {
-      this.onStatus("err", "MIDI blocked: allow it in site settings, then reload");
-      return false;
+      // SysEx refused: CC/NRPN editing still works, Get all doesn't.
+      try {
+        this.access = await navigator.requestMIDIAccess({ sysex: false });
+      } catch (e2) {
+        this.onStatus("err", "MIDI blocked: allow it in site settings, then reload");
+        return false;
+      }
     }
     this.access.onstatechange = () => this.onStatus("ports");
     this.onStatus("ports");
@@ -78,11 +97,11 @@ export class LxrMidi {
     return !!p && !p.excluded && (p.cc != null || p.nrpn != null);
   }
 
-  /** Queue one parameter value (raw 0..127). */
+  /** Queue one parameter value (stored domain; converted when it is sent). */
   send(name, value) {
     if (!this.addressable(name)) return;
     this.queue.delete(name);            // move to the back, keep latest value
-    this.queue.set(name, value & 0x7f);
+    this.queue.set(name, value);
     this.startPump();
   }
 
@@ -113,6 +132,7 @@ export class LxrMidi {
 
   emit(name, value) {
     const p = this.params[name];
+    value = this.toMidi(name, value) & 0x7f;
     if (p.cc != null) {
       // Firmware rule: CC100/101 = 127 right after an NRPN data entry is an
       // RPN-null deselect, not Snare/Cymbal pan. Close the window first.
@@ -127,18 +147,32 @@ export class LxrMidi {
     }
   }
 
-  /** Ask the LXR for its whole kit (Catalyst NRPN 97, any value). The reply
-   *  arrives as ordinary CC/NRPN messages through handleMessage(). */
-  requestDump() {
-    if (!this.out) return false;
-    this.cc(99, 0);
-    this.cc(98, 97);
-    this.cc(6, 0);
-    this.lastWasNrpn = true;
+  /** Ask the LXR for its whole kit (SysEx). The reply goes to onKit(). */
+  requestKit() {
+    if (!this.out || !this.sysex) return false;
+    this.out.send([...SYSEX_HEADER, 0x01, 0xf7]);
     return true;
   }
 
+  /** Decode a kit dump reply; null if it isn't one or is damaged. */
+  static parseKit(d) {
+    if (d.length < 12 || SYSEX_HEADER.some((b, i) => d[i] !== b) || d[5] !== 0x02 || d[d.length - 1] !== 0xf7) return null;
+    const count = (d[7] << 7) | d[8];
+    if (d.length !== 9 + 2 * count + 2) return null;
+    let sum = 0;
+    for (let i = 6; i < d.length - 2; i++) sum += d[i];
+    if ((sum & 0x7f) !== d[d.length - 2]) return null;
+    const values = new Array(count);
+    for (let i = 0; i < count; i++) values[i] = ((d[9 + 2 * i] << 7) | d[10 + 2 * i]) & 0xff;
+    return { version: d[6], values };
+  }
+
   handleMessage(ev) {
+    if (ev.data[0] === 0xf0) {
+      const kit = LxrMidi.parseKit(ev.data);
+      if (kit) this.onKit(kit.values);
+      return;
+    }
     const [status, d1, d2] = ev.data;
     if ((status & 0xf0) !== 0xb0) return;
     if ((status & 0x0f) !== ((this.channel - 1) & 0x0f)) return;
@@ -149,7 +183,7 @@ export class LxrMidi {
     if (d1 === 6) {
       if (this.rxNrpn.msb === 0 && this.rxNrpn.lsb != null) {
         const name = this.byNrpn.get(this.rxNrpn.lsb);
-        if (name) this.onValue(name, d2);
+        if (name) this.onValue(name, this.fromMidi(name, d2));
       }
       this.rxAfterDataEntry = true;
       return;
@@ -160,6 +194,6 @@ export class LxrMidi {
       return;
     }
     const name = this.byCc.get(d1);
-    if (name) this.onValue(name, d2);
+    if (name) this.onValue(name, this.fromMidi(name, d2));
   }
 }

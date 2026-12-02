@@ -12,6 +12,8 @@ Everything the editor knows about a parameter comes from the firmware:
                                        shortNames[] / longNames[] strings
   front/LxrAvr/Menu/menuPages.h        which TEXT_ label each PAR_ uses
   mainboard/.../MIDI/GlobalMidiParser.c  Global CC and NRPN receive tables
+  front/LxrAvr/Preset/presetManager.c  per-voice kit masks, FILE_VERSION
+  SD_CARD/P000.SND                     default kit
 """
 import json
 import os
@@ -257,8 +259,42 @@ def main():
     if len(voice_ranges) != 6 or not targets or not gap_map:
         raise SystemExit("modulation target tables not found")
 
+    # .SND kit file: 8-byte name, then parameter_values[0..END_OF_KIT_PARAMETERS).
+    # Per-voice masks (presetManager.c voiceNpresetMask[]) say which bytes one
+    # drum voice owns. The default kit is SD_CARD/P000.SND with the load
+    # corrections of preset_readKitToTemp() applied.
+    pm = strip_comments(read(os.path.join(avr, "Preset", "presetManager.c")))
+    masks = []
+    for n in range(1, 7):
+        m = re.search(r"voice%dpresetMask\s*\[[^\]]*\]\s*=\s*\{(.*?)\}" % n, pm, flags=re.S)
+        masks.append([int(x) for x in re.findall(r"\d+", m.group(1))])
+    file_version = int(re.search(r"#define\s+FILE_VERSION\s+(\d+)", pm).group(1))
+    kit_len = par["END_OF_KIT_PARAMETERS"]
+    with open(os.path.join(repo, "SD_CARD", "P000.SND"), "rb") as f:
+        raw = f.read()
+    default_name = raw[:8].decode("latin-1")
+    values = list(raw[8:8 + kit_len]) + [0] * max(0, kit_len - (len(raw) - 8))
+    if values[par["PAR_VOICE_DECIMATION_ALL"]] == 0:
+        values[par["PAR_VOICE_DECIMATION_ALL"]] = 127
+    for i in range(6):
+        for k in ("PAR_VEL_DEST_1", "PAR_TARGET_LFO1"):
+            if values[par[k] + i] >= len(targets):
+                values[par[k] + i] = 0
+    if values[par["PAR_KIT_VERSION"]] < file_version:
+        if values[par["PAR_KIT_VERSION"]] < 2:
+            for i in range(par["PAR_FILTER_TYPE_1"], par["PAR_FILTER_TYPE_6"] + 1):
+                if values[i] == 6:
+                    values[i] = 7
+        values[par["PAR_KIT_VERSION"]] = file_version
+    kit = {"length": kit_len, "fileVersion": file_version,
+           "ids": {k: par[k] for k in ("PAR_KIT_VERSION", "PAR_VOICE_DECIMATION_ALL",
+                                       "PAR_FILTER_TYPE_1", "PAR_FILTER_TYPE_6",
+                                       "PAR_VEL_DEST_1", "PAR_TARGET_LFO1", "PAR_VOICE_LFO1")},
+           "voiceMasks": masks, "defaultKit": {"name": default_name, "values": values}}
+
     data = {"source": "Catalyst firmware", "params": params, "lists": lists,
             "modTargets": {"list": targets, "voiceRanges": voice_ranges, "gapMap": gap_map},
+            "kit": kit,
             "text": {"off": "off", "on": "on", "mix": "mix", "fm": "fm", "any": "any"}}
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w", encoding="utf-8", newline="\n") as f:

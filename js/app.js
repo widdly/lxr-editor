@@ -4,20 +4,30 @@ import { LxrMidi } from "./midi.js";
 
 const PARAMS = LXR.params;
 const LISTS = LXR.lists;
+const KIT = LXR.kit;
 const STORE_KEY = "lxr-editor:v1";
 const WAVEFORM_MENU = "2";
 
 // ---------- persistent state (per-browser convenience only) ----------
+// values: the editor's parameters, in the LXR's stored domain (the bytes of a
+// .SND kit file). kit: all END_OF_KIT_PARAMETERS bytes of the current kit, so
+// the ones the editor has no control for (per-voice morph, kit version...)
+// survive a load -> save. Starts as the LXR's first preset kit (P000.SND).
 const state = {
-  values: {},                 // "PAR_X" -> 0..127, absent = unknown
+  values: {},                 // "PAR_X" -> value, absent = unknown
+  kit: null,                  // { name: 8 chars, raw: [END_OF_KIT_PARAMETERS bytes] }
   settings: { out: "", inp: "", channel: 1, samples: 0, voice: "d1", interval: 3 },
 };
 function load() {
+  let fresh = true;
   try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-    if (s && s.values) state.values = s.values;
+    if (s && s.values) { state.values = s.values; fresh = false; }
+    if (s && s.kit && Array.isArray(s.kit.raw) && s.kit.raw.length === KIT.length) state.kit = s.kit;
     if (s && s.settings) Object.assign(state.settings, s.settings);
   } catch (e) { /* storage unavailable: start fresh */ }
+  if (!state.kit) state.kit = { name: KIT.defaultKit.name, raw: KIT.defaultKit.values.slice() };
+  if (fresh) valuesFromRaw(state.kit.raw);
 }
 let saveTimer = null;
 function save() {
@@ -180,22 +190,104 @@ function targetForVoice(voice, gap) {
   return MT.voiceRanges[voice - 1][0] + ctr;
 }
 
-// ---------- MIDI ----------
-// Kit dump bookkeeping: counts parameters that arrive after "Get".
-const dump = { active: false, keys: new Set(), quiet: null, giveUp: null };
-function dumpReceived(key) {
-  if (!dump.active) return;
-  dump.keys.add(key);
-  clearTimeout(dump.giveUp);
-  clearTimeout(dump.quiet);
-  dump.quiet = setTimeout(() => {
-    dump.active = false;
-    toast(`Received ${dump.keys.size} parameters from the LXR`);
-  }, 500);
+// LFO dst / velocity dst over MIDI: 0 = off, n = n-th target of the voice
+// (the LFO's voi, or the velocity's own voice). Firmware Session 043.
+function dstVoice(key) {
+  let m = key.match(/^PAR_VEL_DEST_(\d)$/);
+  if (m) return +m[1];
+  m = key.match(/^PAR_TARGET_LFO(\d)$/);
+  if (m) { const v = state.values["PAR_VOICE_LFO" + m[1]]; return v >= 1 && v <= 6 ? v : +m[1]; }
+  return 0;
+}
+function toMidi(key, v) {
+  const voice = dstVoice(key);
+  if (!voice) return v;
+  const [start, end] = MT.voiceRanges[voice - 1];
+  return v >= start && v <= end ? v - start + 1 : 0;
+}
+function fromMidi(key, v) {
+  const voice = dstVoice(key);
+  if (!voice || v === 0) return v;
+  const [start, end] = MT.voiceRanges[voice - 1];
+  return start + v - 1 <= end ? start + v - 1 : 0;
 }
 
+// ---------- kit (.SND) ----------
+// Parameters by kit byte index (raw parameter id).
+const KEY_OF_ID = {};
+for (const [key, p] of Object.entries(PARAMS)) if (p.id < KIT.length) KEY_OF_ID[p.id] = key;
+
+/** The kit corrections preset_readKitToTemp() applies to a loaded kit. */
+function correctKit(raw) {
+  const id = KIT.ids;
+  if (raw[id.PAR_VOICE_DECIMATION_ALL] === 0) raw[id.PAR_VOICE_DECIMATION_ALL] = 127;
+  for (let i = 0; i < 6; i++) {
+    if (raw[id.PAR_VEL_DEST_1 + i] >= MT.list.length) raw[id.PAR_VEL_DEST_1 + i] = 0;
+    if (raw[id.PAR_TARGET_LFO1 + i] >= MT.list.length) raw[id.PAR_TARGET_LFO1 + i] = 0;
+  }
+  if (raw[id.PAR_KIT_VERSION] < KIT.fileVersion) {
+    if (raw[id.PAR_KIT_VERSION] < 2)
+      for (let i = id.PAR_FILTER_TYPE_1; i <= id.PAR_FILTER_TYPE_6; i++) if (raw[i] === 6) raw[i] = 7;
+    raw[id.PAR_KIT_VERSION] = KIT.fileVersion;
+  }
+  return raw;
+}
+function valuesFromRaw(raw, ids) {
+  for (const i of ids || raw.keys()) if (KEY_OF_ID[i]) state.values[KEY_OF_ID[i]] = raw[i];
+}
+/** Current kit bytes: the cached kit with every value the editor knows on top. */
+function currentRaw() {
+  const raw = state.kit.raw.slice();
+  for (const [i, key] of Object.entries(KEY_OF_ID)) if (state.values[key] != null) raw[i] = state.values[key];
+  return raw;
+}
+/** Parse a .SND file: 8-byte name, then kit bytes (missing ones are 0, as on the LXR). */
+function parseSnd(buf) {
+  const b = new Uint8Array(buf);
+  if (b.length < 9) throw new Error("not an LXR kit file");
+  const name = String.fromCharCode(...b.slice(0, 8));
+  const raw = Array.from({ length: KIT.length }, (_, i) => b[8 + i] ?? 0);
+  return { name, raw: correctKit(raw) };
+}
+function sndBytes(name, raw) {
+  const out = new Uint8Array(8 + KIT.length);
+  for (let i = 0; i < 8; i++) out[i] = (name.charCodeAt(i) || 32) & 0xff;
+  out.set(raw, 8);
+  return out;
+}
+function download(bytes, filename) {
+  const a = el("a", { href: URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" })), download: filename });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const fileSafe = (s) => s.trim().replace(/[^\w\-]+/g, "_") || "KIT";
+
+/** Take kit bytes (all, or only `ids`) into the editor; send them if asked. */
+function applyKit(raw, { ids = null, send = false } = {}) {
+  const list = ids || [...raw.keys()];
+  for (const i of list) state.kit.raw[i] = raw[i];
+  valuesFromRaw(raw, list);
+  controls.forEach((fns) => fns.forEach((fn) => fn()));
+  refreshMods();
+  save();
+  if (send && midi.out) {
+    // id order puts each LFO voi before its dst, which the LXR reads with that voi
+    for (const i of list) if (KEY_OF_ID[i] && midi.addressable(KEY_OF_ID[i])) midi.send(KEY_OF_ID[i], raw[i]);
+  }
+}
+
+// ---------- MIDI ----------
+const dump = { giveUp: null };
+
 const midi = new LxrMidi(PARAMS, {
-  onValue: (key, v) => { setValue(key, v, { fromDevice: true }); dumpReceived(key); },
+  toMidi, fromMidi,
+  onKit: (values) => {
+    clearTimeout(dump.giveUp); dump.giveUp = null;
+    const raw = Array.from({ length: KIT.length }, (_, i) => values[i] ?? state.kit.raw[i]);
+    applyKit(raw);
+    toast(`Received the kit from the LXR (${values.length} parameters)`);
+  },
+  onValue: (key, v) => setValue(key, v, { fromDevice: true }),
   onStatus: (kind, text) => {
     if (kind === "ports") { fillPorts(); return; }
     if (kind === "err") toast(text);
@@ -211,7 +303,7 @@ function setValue(key, v, { fromDevice = false } = {}) {
   if (!m) return;
   // Values from the LXR are shown as they are (a wav may point at an imported
   // sample beyond the editor's Samples count); edits here stay in range.
-  v = fromDevice ? Math.max(0, Math.min(127, Math.round(v))) : Math.max(m.min, Math.min(m.max, Math.round(v)));
+  v = fromDevice ? Math.max(0, Math.min(255, Math.round(v))) : Math.max(m.min, Math.min(m.max, Math.round(v)));
   const prev = state.values[key];
   state.values[key] = v;
   (controls.get(key) || []).forEach((fn) => fn());
@@ -488,6 +580,13 @@ function renderVoice(v) {
   const title = el("div", { class: "title" }, diagram);
   el("div", { class: "big", text: v.title }, title);
   el("div", { class: "sub", text: v.sub }, title);
+  // Voice Load takes this voice's parameters from a kit file; voice Save
+  // writes the whole current kit, so either kit or voice load can read it.
+  const vb = el("div", { class: "voice-file" }, title);
+  el("button", { class: "btn", type: "button", text: "Load voice", title: `Load ${v.tab} from a kit file (.SND)` }, vb)
+    .addEventListener("click", () => pickFile(v));
+  el("button", { class: "btn", type: "button", text: "Save voice", title: "Save the kit (.SND) for loading this voice later" }, vb)
+    .addEventListener("click", () => download(sndBytes(state.kit.name, currentRaw()), `${fileSafe(state.kit.name)}_${v.key.toUpperCase()}.SND`));
 
   const svg = el("svg:svg", { class: "wires", viewBox: `0 0 ${CANVAS.w} ${CANVAS.h}`, width: CANVAS.w, height: CANVAS.h }, diagram);
   const defs = el("svg:defs", {}, svg);
@@ -636,14 +735,13 @@ function toast(msg) {
 
 document.getElementById("get").addEventListener("click", () => {
   if (!midi.out || !midi.inp) { toast("Select a MIDI output and input first"); return; }
-  clearTimeout(dump.quiet); clearTimeout(dump.giveUp);
-  dump.active = true; dump.keys.clear();
-  midi.requestDump();
+  if (!midi.sysex) { toast("Get all needs SysEx: allow MIDI SysEx for this site, then reload"); return; }
+  clearTimeout(dump.giveUp);
+  midi.requestKit();
   toast("Requesting kit from the LXR…");
   dump.giveUp = setTimeout(() => {
-    if (!dump.active) return;
-    dump.active = false;
-    toast("No reply: check Global ch, rxf and txf include C, and the firmware has the kit dump");
+    dump.giveUp = null;
+    toast("No reply: check the MIDI ports and that the LXR firmware has the SysEx kit dump");
   }, 2000);
 });
 
@@ -656,27 +754,31 @@ document.getElementById("send-all").addEventListener("click", () => {
   toast(n ? `Sending ${n} parameters` : "No values to send yet");
 });
 
+// Kit files: the LXR's .SND format (8-byte name + kit bytes).
 document.getElementById("save").addEventListener("click", () => {
-  const data = { format: "lxr-editor-patch", version: 1, values: state.values };
-  const blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
-  const a = el("a", { href: URL.createObjectURL(blob), download: "lxr-patch.json" });
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  download(sndBytes(state.kit.name, currentRaw()), fileSafe(state.kit.name) + ".SND");
 });
 
+// One file input serves the kit Load and every voice's Load.
 const fileIn = document.getElementById("file");
-document.getElementById("load").addEventListener("click", () => fileIn.click());
+let fileTarget = null;          // null = whole kit, else a VOICES entry
+function pickFile(target) { fileTarget = target; fileIn.click(); }
+document.getElementById("load").addEventListener("click", () => pickFile(null));
 fileIn.addEventListener("change", async () => {
   const f = fileIn.files[0]; fileIn.value = "";
   if (!f) return;
   try {
-    const data = JSON.parse(await f.text());
-    if (data.format !== "lxr-editor-patch" || typeof data.values !== "object") throw new Error("not a patch file");
-    let n = 0;
-    for (const [key, v] of Object.entries(data.values)) {
-      if (PARAMS[key] && Number.isInteger(v)) { setValue(key, v); n++; }
+    const kit = parseSnd(await f.arrayBuffer());
+    const v = fileTarget;
+    if (v) {
+      // the voice's own bytes from the file, as the LXR's voice load does
+      applyKit(kit.raw, { ids: KIT.voiceMasks[v.voice - 1].filter((i) => i > 0), send: true });
+      toast(`${v.tab} loaded from ${kit.name.trim()}` + (midi.out ? ", sending" : ""));
+    } else {
+      state.kit.name = kit.name;
+      applyKit(kit.raw, { send: true });
+      toast(`Loaded kit ${kit.name.trim()}` + (midi.out ? ", sending" : ""));
     }
-    toast(`Loaded ${n} parameters` + (midi.out ? " and sending" : ""));
   } catch (e) {
     toast("Could not load: " + e.message);
   }

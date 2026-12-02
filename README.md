@@ -17,13 +17,21 @@ Each voice page is laid out like its signal-flow diagram, with knobs in the bloc
 - **Drag** a knob up/down, **Shift**-drag for fine steps, **wheel**, or **arrow keys** when focused.
 - Lists (`wav`, `typ`, `snc`…) open on click; drag or wheel also steps them.
 - **Samples**: number of imported samples on the LXR, so `wav` lists them as `s0`, `s1`…
-- **Get** reads every voice's values from the LXR (needs the Catalyst kit dump, NRPN 97, on the
-  `midi-kit-dump` firmware branch). Values show `--` until set here or received.
-- **Send all** sends every value the editor knows. **Save**/**Load** use patch files on your computer.
+- The editor starts with the LXR's first preset kit (`P000.SND`).
+- **Get all** reads the whole kit from the LXR with a SysEx request (`F0 7D 4C 58 52 01 F7`;
+  needs the `midi-kit-dump` firmware, Session 043, and SysEx allowed for the page).
+- **Send all** sends every value the editor has.
+- **Save**/**Load** use the LXR's own kit files (`.SND`: 8-byte name, then the kit's parameter
+  bytes). Parameters the editor has no control for (per-voice morph, kit version) are kept from
+  the last Load or Get all and written back on Save. Loading applies the same corrections as the
+  LXR. To load a saved kit on the LXR, name it `Pnnn.SND` on the SD card.
+- **Load voice** / **Save voice** (each voice page): Load voice takes only that voice's parameters
+  from a kit file, like the LXR's voice load. Save voice saves the whole current kit, named after
+  the voice, so it can be loaded as a kit or a voice.
 - LFO `dst` and velocity `dst` list the targets of one voice, named as on the LXR. Changing
   LFO `voi` moves `dst` to the same kind of target on the new voice, as the LXR menu does.
-  Velocity `dst` is not offered as a target. These need the `midi-kit-dump` firmware (Session 042):
-  stock Catalyst stores them from MIDI but does not apply them.
+  Velocity `dst` is not offered as a target. Over MIDI, `dst` is sent as the n-th target of its
+  voice (0 = off), which needs the `midi-kit-dump` firmware (Session 043).
 - Greyed out: `len` (no MIDI address). Set it on the LXR.
 
 Sending is paced (one parameter every 3 ms, latest value wins), so knob sweeps and Send all
