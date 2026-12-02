@@ -29,6 +29,10 @@ export class LxrMidi {
       if (p.cc != null) this.byCc.set(p.cc, name);
       else if (p.nrpn != null) this.byNrpn.set(p.nrpn, name);
     }
+    // In the LXR's ¢ RX-filter modes, Drum 1 filter frq (normally Global CC38)
+    // is transmitted as NRPN 96 instead. The LXR never sends CC38 as a
+    // data-entry LSB, so CC38 is always the parameter.
+    this.byNrpn.set(96, "PAR_FILTER_FREQ_1");
     this.handleMessage = this.handleMessage.bind(this);
   }
 
@@ -123,6 +127,17 @@ export class LxrMidi {
     }
   }
 
+  /** Ask the LXR for its whole kit (Catalyst NRPN 97, any value). The reply
+   *  arrives as ordinary CC/NRPN messages through handleMessage(). */
+  requestDump() {
+    if (!this.out) return false;
+    this.cc(99, 0);
+    this.cc(98, 97);
+    this.cc(6, 0);
+    this.lastWasNrpn = true;
+    return true;
+  }
+
   handleMessage(ev) {
     const [status, d1, d2] = ev.data;
     if ((status & 0xf0) !== 0xb0) return;
@@ -131,7 +146,6 @@ export class LxrMidi {
     this.rxAfterDataEntry = false;
     if (d1 === 99) { this.rxNrpn.msb = d2; return; }
     if (d1 === 98) { this.rxNrpn.lsb = d2; return; }
-    if (d1 === 38) return;               // data-entry LSB, never meaningful here
     if (d1 === 6) {
       if (this.rxNrpn.msb === 0 && this.rxNrpn.lsb != null) {
         const name = this.byNrpn.get(this.rxNrpn.lsb);

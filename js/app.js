@@ -50,7 +50,8 @@ function meta(key) {
     case "DTYPE_MENU": {
       const list = listFor(p);
       m.kind = "list"; m.list = list; m.max = Math.max(0, list.length - 1);
-      m.fmt = (v) => list[v] ?? String(v);
+      const nBase = (LISTS[String(p.menu)] || []).length;
+      m.fmt = (v) => list[v] ?? (String(p.menu) === WAVEFORM_MENU && v >= nBase ? "s" + (v - nBase) : String(v));
       break;
     }
     case "DTYPE_MIX_FM": m.kind = "toggle"; m.max = 1; m.fmt = (v) => (v === 1 ? LXR.text.mix : LXR.text.fm); break;
@@ -71,8 +72,21 @@ function meta(key) {
 
 // ---------- MIDI ----------
 const statusEl = document.getElementById("status");
+// Kit dump bookkeeping: counts parameters that arrive after "Get".
+const dump = { active: false, keys: new Set(), quiet: null, giveUp: null };
+function dumpReceived(key) {
+  if (!dump.active) return;
+  dump.keys.add(key);
+  clearTimeout(dump.giveUp);
+  clearTimeout(dump.quiet);
+  dump.quiet = setTimeout(() => {
+    dump.active = false;
+    toast(`Received ${dump.keys.size} parameters from the LXR`);
+  }, 500);
+}
+
 const midi = new LxrMidi(PARAMS, {
-  onValue: (key, v) => setValue(key, v, { fromDevice: true }),
+  onValue: (key, v) => { setValue(key, v, { fromDevice: true }); dumpReceived(key); },
   onStatus: (kind, text) => {
     if (kind === "ports") { fillPorts(); return; }
     statusEl.className = "status " + (kind === "ok" ? "ok" : kind === "err" ? "err" : "");
@@ -86,7 +100,9 @@ const controls = new Map();   // key -> [update functions]
 function setValue(key, v, { fromDevice = false } = {}) {
   const m = meta(key);
   if (!m) return;
-  v = Math.max(m.min, Math.min(m.max, Math.round(v)));
+  // Values from the LXR are shown as they are (a wav may point at an imported
+  // sample beyond the editor's Samples count); edits here stay in range.
+  v = fromDevice ? Math.max(0, Math.min(127, Math.round(v))) : Math.max(m.min, Math.min(m.max, Math.round(v)));
   const prev = state.values[key];
   state.values[key] = v;
   (controls.get(key) || []).forEach((fn) => fn());
@@ -411,6 +427,19 @@ function toast(msg) {
   toastEl.textContent = msg; toastEl.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
 }
+
+document.getElementById("get").addEventListener("click", () => {
+  if (!midi.out || !midi.inp) { toast("Select a MIDI output and input first"); return; }
+  clearTimeout(dump.quiet); clearTimeout(dump.giveUp);
+  dump.active = true; dump.keys.clear();
+  midi.requestDump();
+  toast("Requesting kit from the LXR…");
+  dump.giveUp = setTimeout(() => {
+    if (!dump.active) return;
+    dump.active = false;
+    toast("No reply: check Global ch, rxf and txf include C, and the firmware has the kit dump");
+  }, 2000);
+});
 
 document.getElementById("send-all").addEventListener("click", () => {
   if (!midi.out) { toast("Select a MIDI output first"); return; }

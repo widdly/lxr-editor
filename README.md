@@ -17,9 +17,9 @@ Each voice page is laid out like its signal-flow diagram, with knobs in the bloc
 - **Drag** a knob up/down, **Shift**-drag for fine steps, **wheel**, or **arrow keys** when focused.
 - Lists (`wav`, `typ`, `snc`…) open on click; drag or wheel also steps them.
 - **Samples**: number of imported samples on the LXR, so `wav` lists them as `s0`, `s1`…
+- **Get** reads every voice's values from the LXR (needs the Catalyst kit dump, NRPN 97, on the
+  `midi-kit-dump` firmware branch). Values show `--` until set here or received.
 - **Send all** sends every value the editor knows. **Save**/**Load** use patch files on your computer.
-- Values show `--` until set here or received from the LXR. Catalyst doesn't send its kit on load,
-  so turn a knob on the LXR (or load a patch file) to sync a parameter.
 - Greyed out: LFO `voi`/`dst` and velocity `dst` (Catalyst does not exchange these over MIDI yet)
   and `len` (no MIDI address). Set those on the LXR.
 
